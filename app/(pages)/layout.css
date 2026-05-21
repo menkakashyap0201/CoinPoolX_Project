@@ -1,0 +1,254 @@
+/* ════════════════════════════════════════════════
+   layout.css  —  APP SHELL FIX
+   Phone = flex column, header+nav fixed, main scrolls
+   ════════════════════════════════════════════════ */
+
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
+
+/* ─── CSS VARIABLES (shared across all pages) ─── */
+:root {
+  --blue-deep:    #04091E;
+  --blue-card:    #061230;
+  --blue-mid:     #1A3A7A;
+  --blue-img:     #4A90D9;
+  --blue-light:   #6BB8FF;
+  --blue-glow:    #3B82F6;
+  --cyan:         #00D4FF;
+  --gold:         #FFD700;
+  --gold2:        #FFC200;
+  --gold3:        #FF8C00;
+  --gold-dim:     rgba(255,215,0,0.12);
+  --green:        #00FFB2;
+  --red:          #FF4D6D;
+  --text:         #E8F4FF;
+  --text-muted:   rgba(160,200,255,0.5);
+  --text-soft:    rgba(200,225,255,0.75);
+  --border:       rgba(74,144,217,0.15);
+  --border-gold:  rgba(255,215,0,0.25);
+  --font-d:       'Orbitron', monospace;
+  --font-b:       'Rajdhani', sans-serif;
+  --font-m:       'Share Tech Mono', monospace;
+  --shadow-gold:  0 0 40px rgba(255,215,0,0.25), 0 0 80px rgba(255,140,0,0.1);
+}
+
+/* ─── RESET ─── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;           /* outer body never scrolls */
+  background: #020617;
+}
+
+/* ─── OUTER CENTERING SHELL ─── */
+.outer {
+  position: fixed;            /* fills viewport */
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  background:
+    radial-gradient(circle at top, rgba(0,212,255,0.08), transparent 40%),
+    #020617;
+  overflow: hidden;
+}
+
+/* Background decorations (purely visual, no layout impact) */
+.bg-grid {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(rgba(74,144,217,0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(74,144,217,0.03) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+.bg-orb-1 {
+  position: fixed; top: -120px; left: -80px; z-index: 0; pointer-events: none;
+  width: 400px; height: 400px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(0,212,255,0.06) 0%, transparent 70%);
+}
+.bg-orb-2 {
+  position: fixed; bottom: -100px; right: -60px; z-index: 0; pointer-events: none;
+  width: 350px; height: 350px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(255,215,0,0.05) 0%, transparent 70%);
+}
+.bg-orb-3 {
+  position: fixed; top: 40%; left: 60%; z-index: 0; pointer-events: none;
+  width: 280px; height: 280px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(74,144,217,0.04) 0%, transparent 70%);
+}
+
+/* ─── PHONE SHELL ─── */
+.phone {
+  position: relative;
+  width: 420px;
+  max-height: 100dvh;
+  background: linear-gradient(175deg, #050F2A 0%, #030819 100%);
+  border-radius: 44px;
+  border: 1px solid rgba(74,144,217,0.18);
+  overflow: hidden;
+  display: flex; flex-direction: column;
+  box-shadow:
+    0 0 0 1px rgba(255,215,0,0.05),
+    0 0 80px rgba(74,144,217,0.1),
+    0 40px 120px rgba(0,0,0,0.85),
+    inset 0 1px 0 rgba(255,255,255,0.04);
+  z-index: 10;             /* phone itself never overflows */
+}
+
+/* ─── HEADER (never scrolls) ─── */
+/* Header is a flex child — it takes its natural height */
+/* The Header component renders .topbar + .header-round-strip */
+
+/* ─── MAIN CONTENT AREA (this scrolls) ─── */
+.main {
+  flex: 1;                        /* takes all remaining vertical space */
+  overflow-y: auto;               /* ONLY this div scrolls */
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scroll-behavior: smooth;
+
+  padding: 14px 12px 0;           /* bottom padding is handled per-page */
+}
+
+/* Hide scrollbar but keep functionality */
+.main::-webkit-scrollbar { display: none; }
+.main { scrollbar-width: none; }
+
+/* ─── BOTTOM NAV (never scrolls) ─── */
+/* BottomNav is a flex child at bottom — takes its natural height */
+
+/* ════════════════════════════════════════════════
+   BOTTOM NAV COMPONENT
+   ════════════════════════════════════════════════ */
+.bottom-nav {
+  flex-shrink: 0;                 /* never shrinks */
+  width: 100%;
+  height: 68px;
+  z-index: 9999;
+
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+
+  background: rgba(6,14,38,0.97);
+  border-top: 1px solid rgba(74,144,217,0.12);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.nav-item {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  text-decoration: none;
+  padding: 8px 4px;
+  position: relative;
+  cursor: pointer;
+  border: none;
+  background: none;
+  transition: all 0.2s;
+}
+
+.nav-icon {
+  font-size: 20px;
+  color: var(--text-muted);
+  transition: all 0.2s;
+  position: relative;
+  z-index: 1;
+}
+
+.nav-label {
+  font-family: var(--font-d);
+  font-size: 7px; font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  transition: color 0.2s;
+}
+
+/* Active nav item */
+.nav-item-active .nav-icon {
+  color: var(--gold);
+  filter: drop-shadow(0 0 6px rgba(255,215,0,0.6));
+}
+.nav-item-active .nav-label {
+  color: var(--gold);
+}
+.nav-item-active::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 50%;
+  transform: translateX(-50%);
+  width: 28px; height: 2px;
+  background: linear-gradient(90deg, transparent, var(--gold), transparent);
+  border-radius: 0 0 4px 4px;
+}
+
+.nav-item:hover:not(.nav-item-active) .nav-icon { color: var(--text-soft); }
+.nav-item:hover:not(.nav-item-active) .nav-label { color: var(--text-soft); }
+
+/* ════════════════════════════════════════════════
+   HEADER SHIMMER LINE (complements header.css)
+   ════════════════════════════════════════════════ */
+.topbar {
+  flex-shrink: 0;                 /* never shrinks in flex */
+  position: relative;
+}
+.topbar::after {
+  content: '';
+  position: absolute; bottom: -1px; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold), var(--cyan), var(--gold), transparent);
+  opacity: 0.4;
+  animation: lytShimmer 4s ease-in-out infinite;
+}
+@keyframes lytShimmer {
+  0%, 100% { opacity: 0.2; transform: scaleX(0.8); }
+  50%       { opacity: 0.7; transform: scaleX(1);   }
+}
+
+/* Live badge (layout-level, if header uses these) */
+.lyt-live-badge {
+  display: flex; align-items: center; gap: 5px;
+  background: rgba(0,255,178,0.08);
+  border: 1px solid rgba(0,255,178,0.25);
+  border-radius: 20px; padding: 5px 9px;
+}
+.lyt-live-dot {
+  width: 6px; height: 6px;
+  background: var(--green); border-radius: 50%;
+  box-shadow: 0 0 8px var(--green);
+  animation: lytPulse 1.2s ease-in-out infinite;
+}
+@keyframes lytPulse {
+  0%, 100% { transform: scale(1);   opacity: 1;   }
+  50%       { transform: scale(1.5); opacity: 0.6; }
+}
+.lyt-live-text {
+  font-family: var(--font-d); font-size: 8px; font-weight: 700;
+  color: var(--green); letter-spacing: 1.5px;
+}
+
+.lyt-bell-dot {
+  position: absolute; top: 5px; right: 5px;
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--red); border: 1.5px solid #04091E;
+  box-shadow: 0 0 6px var(--red);
+  animation: lytBlink 2s ease-in-out infinite;
+}
+@keyframes lytBlink {
+  0%, 100% { opacity: 1;   }
+  50%       { opacity: 0.4; }
+}
+
+.add-btn {
+  display: flex; align-items: center; justify-content: center;
+}
+
+.logo-icon {
+  display: flex; align-items: center; justify-content: center;
+}

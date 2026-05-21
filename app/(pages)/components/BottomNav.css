@@ -1,0 +1,68 @@
+:root {
+  --lb-gold:       #FFD700;
+  --lb-text-muted: rgba(160, 200, 255, 0.5);
+  --lb-font-b:     'Rajdhani', sans-serif;
+  --lb-font-d:     'Orbitron', monospace;
+}
+
+.lb-bottom-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 10px 8px 20px;
+  background: linear-gradient(
+    0deg,
+    rgba(4, 9, 30, 0.99) 0%,
+    rgba(6, 18, 48, 0.96) 100%
+  );
+  border-top: 1px solid rgba(74, 144, 217, 0.1);
+  backdrop-filter: blur(20px);
+  flex-shrink: 0;
+}
+
+.lb-nav-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 6px 10px;
+  border-radius: 12px;
+  position: relative;
+  transition: all 0.2s;
+  text-decoration: none;  /* Link tag ke liye */
+}
+
+.lb-nav-item:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.lb-nav-active {
+  background: rgba(255, 215, 0, 0.08) !important;
+}
+
+.lb-nav-label {
+  font-family: var(--lb-font-b);
+  font-size: 10px;
+  color: var(--lb-text-muted);
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.lb-nav-active .lb-nav-label {
+  color: var(--lb-gold);
+}
+
+.lb-nav-dot {
+  position: absolute;
+  bottom: -2px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  background: var(--lb-gold);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--lb-gold);
+}
