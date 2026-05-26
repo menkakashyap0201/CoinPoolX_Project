@@ -8,7 +8,7 @@ import "./BottomNav.css";
 const NAV_ITEMS = [
   { id: "/home",        label: "HOME",    Icon: FiHome     },
   { id: "/myincome",     label: "MY INCOME", Icon: FaChartBar },
-  { id: "/rank", label: "RANK",    Icon: FaTrophy   },
+  { id: "/deposit", label: "DEPOSIT",    Icon: FaTrophy   },
   { id: "/withdraw",      label: "WITHDRAW",  Icon: FaWallet   },
   { id: "/profile",     label: "PROFILE", Icon: FiUser     },
 ];

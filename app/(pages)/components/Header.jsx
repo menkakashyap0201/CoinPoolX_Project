@@ -5,9 +5,6 @@ import { FiBell, FiPlus } from "react-icons/fi";
 import "./Header.css";
 import SparkChart from "./TradingView/SparkChart";
 
-// ── Logo image import — apni image ka path yahan dalo ──
-// import LogoImg from "@/assets/logo.png";   ← uncomment & path set karo
-// Abhi fallback icon use ho raha hai jab tak image nahi doge
 
 export default function Header({ btcPrice = 52284.13, balance = "1,250.00", tab, setTab, logo }) {
   const [notifOpen, setNotifOpen] = useState(false);

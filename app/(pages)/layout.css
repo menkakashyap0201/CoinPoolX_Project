@@ -47,9 +47,9 @@ html, body {
   inset: 0;
   display: flex;
   justify-content: center;
-  background:
+  /* background:
     radial-gradient(circle at top, rgba(0,212,255,0.08), transparent 40%),
-    #020617;
+    #020617; */
   overflow: hidden;
 }
 

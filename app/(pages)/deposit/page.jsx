@@ -1,290 +1,234 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { ConnectButton } from '@rainbow-me/rainbowkit';
+import {
+  useAccount,
+  useReadContract,
+  useWriteContract,
+  useWaitForTransactionReceipt,
+} from 'wagmi';
+import { parseUnits } from 'viem';
+import {
+  TOKEN_ADDRESS,
+  CONTRACT_ADDRESS,
+  TOKEN_ABI,
+  CONTRACT_ABI,
+} from '../components/config';
 import './deposit.css';
 
-// ── Coin data ──────────────────────────────────────────────
-const COINS = [
-  { id: 'usdt', ticker: 'USDT', name: 'Tether', icon: '₮', balance: '5,250.50', iconClass: 'usdt', color: '#26a15e' },
-];
+export default function Home() {
+  const { isConnected } = useAccount();
 
-// ── Single BEP-20 address for all coins ───────────────────
-const BEP20_ADDRESS = '0xE8798E4eaDC2EedBfBC3A1F8DEAd1C3f8e5FbBa2';
-const NETWORK = { name: 'BEP-20', chain: 'BNB Smart Chain', fee: 'Fee: Low', time: '~1 min' };
+  // ---- Token decimals ----
+  const { data: decimalsRaw } = useReadContract({
+    address: TOKEN_ADDRESS,
+    abi: TOKEN_ABI,
+    functionName: 'decimals',
+  });
+  const decimals = decimalsRaw !== undefined ? Number(decimalsRaw) : 18;
 
-const QUICK_AMOUNTS = ['50', '100', '500', '1000'];
+  // ---- State ----
+  const [amount, setAmount] = useState('');
+  const [userId, setUserId] = useState('');
+  const [step, setStep] = useState('idle'); // 'idle' | 'approving' | 'depositing' | 'done'
 
-const HISTORY = [
-  { type: 'USDT Deposit', date: 'Today, 14:32',  amount: '+500 USDT',  status: 'confirmed',  icon: '✓', iconClass: 'confirmed'  },
-  { type: 'BTC Deposit',  date: 'Yesterday',     amount: '+0.012 BTC', status: 'confirmed',  icon: '✓', iconClass: 'confirmed'  },
-  { type: 'USDT Deposit', date: 'May 18, 09:15', amount: '+250 USDT',  status: 'pending',    icon: '◎', iconClass: 'pending'    },
-  { type: 'ETH Deposit',  date: 'May 16, 22:04', amount: '+0.5 ETH',   status: 'processing', icon: '⟳', iconClass: 'processing' },
-];
+  // ---- Fetch userId from profile API ----
+  useEffect(() => {
+    const token = localStorage.getItem('cpx_token');
+    const tokenType = localStorage.getItem('cpx_token_type') || 'Bearer';
+    if (!token) return;
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/profile`, {
+      headers: { Authorization: `${tokenType} ${token}` },
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.status && data?.data?.basic_info?.id) {
+          setUserId(String(data.data.basic_info.id));
+        }
+      })
+      .catch(() => {});
+  }, []);
 
-// ── Decorative QR pattern ─────────────────────────────────
-const QR_PATTERN = [
-  1,1,1,1,1,1,1,0,1,1,
-  1,0,0,0,0,0,1,0,0,1,
-  1,0,1,1,1,0,1,0,1,0,
-  1,0,1,1,1,0,1,0,0,1,
-  1,0,1,1,1,0,1,0,1,1,
-  1,0,0,0,0,0,1,0,0,0,
-  1,1,1,1,1,1,1,0,1,0,
-  0,0,0,0,0,0,0,0,0,1,
-  1,0,1,0,1,1,1,0,1,0,
-  1,1,0,1,0,0,0,0,0,1,
-];
+  // ---- Write hooks ----
+  const {
+    writeContract: writeApprove,
+    data: approveHash,
+    isPending: approvePending,
+    error: approveError,
+    reset: resetApprove,
+  } = useWriteContract();
 
-export default function DepositPage() {
-  const [amount, setAmount]   = useState('');
-  const [quickAmt, setQuickAmt] = useState('');
-  const [copied, setCopied]   = useState(false);
-  const [toast, setToast]     = useState({ show: false, msg: '' });
+  const {
+    writeContract: writeInvest,
+    data: investHash,
+    isPending: investPending,
+    error: investError,
+    reset: resetInvest,
+  } = useWriteContract();
 
-  const coin = COINS[0]; // always USDT
-  const usdVal = amount ? parseFloat(amount).toLocaleString('en-US', { maximumFractionDigits: 2 }) : null;
+  const { isLoading: approveConfirming, isSuccess: approveDone } =
+    useWaitForTransactionReceipt({ hash: approveHash });
 
-  function showToast(msg) {
-    setToast({ show: true, msg });
-    setTimeout(() => setToast({ show: false, msg: '' }), 2200);
-  }
+  const { isLoading: investConfirming, isSuccess: investDone } =
+    useWaitForTransactionReceipt({ hash: investHash });
 
-  function handleCopy() {
-    if (!navigator?.clipboard) {
-      showToast('📋 Address copied!');
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-      return;
+  // ---- Auto-trigger invest after approve is confirmed ----
+  useEffect(() => {
+    if (approveDone && step === 'approving') {
+      setStep('investing');
+      try {
+        const amountWei = parseUnits(amount.toString(), decimals);
+        writeInvest({
+          address: CONTRACT_ADDRESS,
+          abi: CONTRACT_ABI,
+          functionName: 'invest',
+          args: [BigInt(userId), amountWei],
+        });
+      } catch (e) {
+        alert('Invest error: ' + (e.shortMessage || e.message));
+        setStep('idle');
+      }
     }
-    navigator.clipboard.writeText(BEP20_ADDRESS).then(() => {
-      setCopied(true);
-      showToast('📋 Address copied to clipboard!');
-      setTimeout(() => setCopied(false), 2000);
-    });
-  }
+  }, [approveDone]);
 
-  function handleQuickAmt(val) {
-    setQuickAmt(val);
-    setAmount(val);
-  }
-
-  function handleDeposit() {
-    if (!amount || parseFloat(amount) <= 0) {
-      showToast('⚠️ Enter a valid amount first');
-      return;
+  // ---- Mark done when invest confirmed ----
+  useEffect(() => {
+    if (investDone && step === 'investing') {
+      setStep('done');
     }
-    showToast(`✅ Deposit of ${amount} ${coin.ticker} initiated!`);
+  }, [investDone]);
+
+  // ---- Main handler ----
+  function handleApproveAndInvest() {
+    if (!isConnected) return alert('Connect wallet');
+    if (!amount) return alert('Amount enter karo');
+    if (!userId) return alert('User ID load nahi hua, thoda wait karo');
+
+    resetApprove();
+    resetInvest();
+    setStep('approving');
+
+    try {
+      const amountWei = parseUnits(amount.toString(), decimals);
+      writeApprove({
+        address: TOKEN_ADDRESS,
+        abi: TOKEN_ABI,
+        functionName: 'approve',
+        args: [CONTRACT_ADDRESS, amountWei],
+      });
+    } catch (e) {
+      alert('Approve error: ' + (e.shortMessage || e.message));
+      setStep('idle');
+    }
   }
+
+  // ---- Button label logic ----
+  const isProcessing =
+    approvePending || approveConfirming || investPending || investConfirming;
+
+  let btnLabel = 'Approve & Deposit';
+  if (approvePending) btnLabel = 'Confirm Approve in wallet...';
+  else if (approveConfirming) btnLabel = 'Approving...';
+  else if (investPending) btnLabel = 'Confirm Deposit in wallet...';
+  else if (investConfirming) btnLabel = 'Depositing...';
+  else if (step === 'done') btnLabel = 'Done ✓';
+
+  const anyError = approveError || investError;
 
   return (
-    <div className="deposit-page">
-
-      {/* ── Toast ── */}
-      <div className={`toast${toast.show ? ' show' : ''}`}>{toast.msg}</div>
-
-      {/* ── Header ── */}
-      <header className="deposit-header">
-        <button className="header-back-btn" aria-label="Go back">‹</button>
-        <h1 className="header-title">Deposit</h1>
-        <button className="header-info-btn" aria-label="Help">?</button>
-      </header>
-
-      {/* ── Main Content ── */}
-      <main className="deposit-content">
-
-        {/* Balance Card */}
-        <div className="balance-card">
-          <div className="balance-label">
-            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
-              <circle cx="6" cy="6" r="5" stroke="currentColor" strokeWidth="1.2"/>
-              <path d="M6 4v3M6 8.5v.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round"/>
-            </svg>
-            Total Balance
-          </div>
-          <div className="balance-row">
-            <div>
-              <div className="balance-amount"><span>$</span>9,850.50</div>
-              <div className="balance-btc">≈ 0.09342 BTC</div>
-            </div>
-            <div className="balance-coin-icon">₿</div>
-          </div>
+     <div className="wrap">
+      {/* ---- Top bar: Title (left) + Connect (right) ---- */}
+      <div className="top-bar">
+        <h1 className="page-title">Deposit  dApp</h1>
+        <div className="connect-row">
+          <ConnectButton />
         </div>
-
-        {/* USDT Only — no coin selector needed */}
-        <div className="usdt-only-card">
-          <div className={`coin-icon-wrap usdt`}>₮</div>
-          <div className="usdt-only-info">
-            <div className="usdt-only-ticker">USDT <span>Tether</span></div>
-            <div className="usdt-only-balance">Balance: 5,250.50 USDT</div>
-          </div>
-          <div className="usdt-only-badge">SELECTED ✓</div>
-        </div>
-
-        {/* Network Badge — fixed BEP-20 */}
-        <div className="network-badge-row">
-          <div className="section-title" style={{ marginBottom: 0 }}>Network</div>
-          <div className="network-fixed-badge">
-            <span className="network-badge-dot" />
-            <span className="network-badge-name">BEP-20</span>
-            <span className="network-badge-chain">BNB Smart Chain</span>
-            <span className="network-badge-fee">⚡ ~1 min · Low Fee</span>
-          </div>
-        </div>
-
-        {/* Amount Input */}
-        <div className="amount-section">
-          <div className="section-title">Enter Amount</div>
-          <div className="amount-input-wrap">
-            <div className="amount-input-header">
-              <span className="amount-input-label">Amount to Deposit</span>
-              <span
-                className="amount-available"
-                onClick={() => handleQuickAmt(coin.balance.replace(',', ''))}
-              >
-                MAX: {coin.balance}
-              </span>
-            </div>
-            <div className="amount-input-row">
-              <div
-                className="amount-currency-tag"
-                style={{ '--coin-color': coin.color }}
-              >
-                <div
-                  className="currency-icon"
-                  style={{ background: `linear-gradient(135deg, ${coin.color}88, ${coin.color}44)` }}
-                >
-                  {coin.icon}
-                </div>
-                {coin.ticker}
-              </div>
-              <input
-                type="number"
-                inputMode="decimal"
-                className="amount-input-field"
-                placeholder="0.00"
-                value={amount}
-                onChange={e => { setAmount(e.target.value); setQuickAmt(''); }}
-                min="0"
-              />
-            </div>
-            {usdVal && (
-              <div className="amount-usd-equiv">
-                ≈<strong>$ {usdVal} USD</strong>
-              </div>
-            )}
-          </div>
-
-          <div className="quick-amounts">
-            {QUICK_AMOUNTS.map(q => (
-              <div
-                key={q}
-                className={`quick-chip${quickAmt === q ? ' active' : ''}`}
-                onClick={() => handleQuickAmt(q)}
-              >
-                {q}
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Deposit Address */}
-        <div className="address-section">
-          <div className="section-title">Deposit Address</div>
-          <div className="address-card">
-            <div className="address-qr-area">
-              <div className="qr-frame">
-                <div className="qr-inner">
-                  {QR_PATTERN.map((cell, i) => (
-                    <div key={i} className={`qr-cell${cell === 0 ? ' white' : ''}`} />
-                  ))}
-                </div>
-                <div className="qr-corner-tl" />
-                <div className="qr-corner-tr" />
-                <div className="qr-corner-bl" />
-                <div className="qr-logo-overlay">{coin.icon}</div>
-              </div>
-              <div className="qr-label">
-                Scan to deposit {coin.ticker} · BEP-20 (BNB Smart Chain)
-              </div>
-            </div>
-
-            <div className="address-input-area">
-              <div className="address-label">{coin.ticker} · BEP-20 Address</div>
-              <div className="address-field">
-                <span className="address-text" title={BEP20_ADDRESS}>
-                  {BEP20_ADDRESS}
-                </span>
-                <button
-                  className={`copy-btn${copied ? ' copied' : ''}`}
-                  onClick={handleCopy}
-                >
-                  {copied ? '✓ Copied' : '⎘ Copy'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Deposit Flow Steps */}
-        <div className="processing-steps">
-          <div className="section-title" style={{ marginBottom: 4 }}>Deposit Flow</div>
-          {[
-            { label: 'Send funds to the BEP-20 address above', status: 'active'  },
-            { label: 'BNB Chain confirmation (1–3 blocks)',     status: 'pending' },
-            { label: 'Credited to your CoinPool X wallet',      status: 'pending' },
-          ].map((s, i) => (
-            <div key={i}>
-              {i > 0 && <div className="step-line" />}
-              <div className="step-item">
-                <div className={`step-dot ${s.status}`}>{s.status === 'done' ? '✓' : i + 1}</div>
-                <div className={`step-text ${s.status}`}>{s.label}</div>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {/* Warning Notice */}
-        <div className="notice-card">
-          <span className="notice-icon">⚠️</span>
-          <div className="notice-text">
-            Only send <strong>{coin.ticker}</strong> via <strong>BEP-20 (BNB Smart Chain)</strong> to this address.
-            Sending via any other network will result in <strong>permanent loss of funds</strong>.
-          </div>
-        </div>
-
-        {/* Recent Deposits */}
-        <div className="history-section">
-          <div className="section-title">Recent Deposits</div>
-          <div className="history-list">
-            {HISTORY.map((h, i) => (
-              <div className="history-item" key={i}>
-                <div className={`history-icon ${h.iconClass}`}>{h.icon}</div>
-                <div className="history-info">
-                  <div className="history-type">{h.type}</div>
-                  <div className="history-date">{h.date}</div>
-                </div>
-                <div className="history-right">
-                  <div className="history-amount">{h.amount}</div>
-                  <span className={`history-status ${h.status}`}>{h.status.toUpperCase()}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-      </main>
-
-      {/* ── Bottom CTA ── */}
-      <div className="bottom-action-bar">
-        <button className="deposit-btn" onClick={handleDeposit}>
-          <span className="btn-icon">⬇</span>
-          Confirm Deposit
-          {amount && parseFloat(amount) > 0
-            ? ` · ${parseFloat(amount).toLocaleString()} ${coin.ticker}`
-            : ''}
-        </button>
       </div>
 
+      {/* ---- Single Card ---- */}
+      <div className="card">
+        <h2>
+          <span className="num">1</span> Approve &amp; Deposit
+        </h2>
+
+        <div className="field">
+          <label>Amount</label>
+          <input
+            type="text"
+            value={amount}
+            onChange={(e) => {
+              setAmount(e.target.value);
+              setStep('idle');
+            }}
+            placeholder="amount (e.g. 100)"
+            disabled={isProcessing}
+          />
+        </div>
+
+        {/* Progress indicator */}
+       {step !== 'idle' && (
+          <div className="step-progress">
+            <span className={`step-badge ${approveDone || step === 'investing' || step === 'done' ? 'step-done' : step === 'approving' ? 'step-active' : ''}`}>
+              {approveDone || step === 'investing' || step === 'done' ? '✓' : '1'} Approve
+            </span>
+            <span className="step-arrow">→</span>
+            <span className={`step-badge ${step === 'done' ? 'step-done' : step === 'investing' ? 'step-active' : ''}`}>
+              {step === 'done' ? '✓' : '2'} Deposit
+            </span>
+          </div>
+        )}
+
+        <button
+          className="btn btn-primary"
+          onClick={handleApproveAndInvest}
+          disabled={isProcessing || step === 'done'}
+        >
+          {btnLabel}
+        </button>
+
+        {/* Tx hashes */}
+        {approveHash && (
+          <p className="msg tx">Approve Tx: {approveHash}</p>
+        )}
+        {investHash && (
+          <p className="msg tx">Deposit Tx: {investHash}</p>
+        )}
+
+        {/* Success */}
+        {step === 'done' && (
+          <p className="msg ok">✓ Approve &amp; Deposit successful!</p>
+        )}
+
+        {/* Errors */}
+        {anyError && (
+          <p className="msg err">
+            {(approveError || investError)?.shortMessage ||
+              (approveError || investError)?.message}
+          </p>
+        )}
+
+        {/* Reset button after done or error */}
+        {(step === 'done' || anyError) && (
+          <button
+            className="btn btn-secondary"
+            style={{ marginTop: 8 }}
+            onClick={() => {
+              setStep('idle');
+              setAmount('');
+              resetApprove();
+              resetInvest();
+            }}
+          >
+            New Transaction
+          </button>
+        )}
+      </div>
+
+      <p className="foot">
+        {/* Token decimals: <span>{decimals}</span> &nbsp;|&nbsp; Network:{' '} */}
+        <span>BSC Testnet</span>
+      </p>
     </div>
   );
 }

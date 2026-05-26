@@ -87,9 +87,9 @@ export default function IncomePage() {
 
           {/* ── TOPBAR ── */}
           <div className="topbar">
-            <button className="back-btn" onClick={() => router.back()} aria-label="Go back">
+            {/* <button className="back-btn" onClick={() => router.back()} aria-label="Go back">
               <ArrowLeft size={16} strokeWidth={2} />
-            </button>
+            </button> */}
             <div className="topbar-title">
               <span className="topbar-main">MY INCOME</span>
               <span className="topbar-sub">EARNINGS & REWARDS</span>
