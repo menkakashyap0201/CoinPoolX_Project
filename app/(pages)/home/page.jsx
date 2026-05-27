@@ -12,9 +12,38 @@ const getToken = () => {
   const token = localStorage.getItem("cpx_token") || "";
   return `${type} ${token}`;
 };
-const BASE  = process.env.NEXT_PUBLIC_API_URL || "https://anant.cryptodiary.us/api";
+const BASE = process.env.NEXT_PUBLIC_API_URL || "https://anant.cryptodiary.us/api";
 
-// ── Constants ─────────────────────────────────────────────────────────────────
+function useToast() {
+  const [toasts, setToasts] = useState([]);
+  const addToast = useCallback((message, type = "error") => {
+    const id = Date.now();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 4000);
+  }, []);
+  const removeToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+  return { toasts, addToast, removeToast };
+}
+
+function ToastContainer({ toasts, onRemove }) {
+  if (!toasts.length) return null;
+  return (
+    <div className="toast-container">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast toast-${t.type}`}>
+          <span className="toast-icon">
+            {t.type === "error" ? "⚠" : t.type === "success" ? "✓" : "ℹ"}
+          </span>
+          <span className="toast-msg">{t.message}</span>
+          <button className="toast-close" onClick={() => onRemove(t.id)}>✕</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 const ROOMS = [
   { id: "standard", label: "STANDARD ROOM", icon: "👥", fee: 5,  playing: 2568, color: "#4A90D9", badge: null },
   { id: "premium",  label: "PREMIUM ROOM",  icon: "👑", fee: 25, playing: 856,  color: "#FFD700", badge: "EVERY 3H" },
@@ -29,152 +58,178 @@ const WINNERS = [
   { name: "Deepa N.",  amt: "+125 USDT", icon: "💎" },
 ];
 
-// ── Hard-coded round participants ─────────────────────────────────────────────
-const HARD_ROUND_BETS = [
-  { id: 1, user: { name: "Rahul K." }, question_1_ans: 8, question_2_ans: 1, question_3_ans: 1, question_4_ans: 1, amount: "25.00", win_amount: "0.00" },
-  { id: 2, user: { name: "Priya S." }, question_1_ans: 3, question_2_ans: 0, question_3_ans: 1, question_4_ans: 0, amount: "10.00", win_amount: "0.00" },
-  { id: 3, user: { name: "Arjun M." }, question_1_ans: 6, question_2_ans: 1, question_3_ans: 0, question_4_ans: 1, amount: "50.00", win_amount: "0.00" },
-];
-
-// ── Hard-coded my bets history ────────────────────────────────────────────────
-const HARD_MY_BETS = [
-  { id: 101, round_id: 5, question_1_ans: 8, question_2_ans: 1, question_3_ans: 1, question_4_ans: 1, amount: "25.00", win_amount: "48.00", loss_amount: "0.00",  created_at: "2026-05-19T10:24:29.000000Z" },
-  { id: 100, round_id: 4, question_1_ans: 3, question_2_ans: 0, question_3_ans: 0, question_4_ans: 0, amount: "10.00", win_amount: "0.00",  loss_amount: "10.00", created_at: "2026-05-19T09:10:00.000000Z" },
-  { id: 99,  round_id: 3, question_1_ans: 7, question_2_ans: 1, question_3_ans: 1, question_4_ans: 0, amount: "5.00",  win_amount: "0.60",  loss_amount: "4.40",  created_at: "2026-05-18T14:33:00.000000Z" },
-];
-
-const AMOUNT_STEP = 5;
-const AMOUNT_MIN  = 5;
-const AMOUNT_MAX  = 500;
-
+const AMOUNT_MAX = 500;
 const RANK_ICONS = ["🥇", "🥈", "🥉"];
+const POLL_INTERVAL = 15000;
 
 export default function Home() {
-  // ── UI State ──────────────────────────────────────────────────────────────
-  const [selectedRoom, setRoom]     = useState("standard");
-  const [exactNum,     setExactNum] = useState(null);
-  const [bigSmall,     setBigSmall] = useState(null);
-  const [oddEven,      setOddEven]  = useState(null);
-  const [riseFall,     setRiseFall] = useState(null);
-  const [amount,       setAmount]   = useState(5);
-  const [change,       setChange]   = useState({ val: 110.65, pct: 0.21, up: true });
-  const [betSuccess,   setBetSuccess] = useState(false);
-  
-   const [roundClosed, setRoundClosed] = useState(false);
-  const [timerStarted, setTimerStarted] = useState(false);
-  const ROUND_DURATION = 180; // seconds — change as needed
+  const { toasts, addToast, removeToast } = useToast();
+
+  const [selectedRoom,   setRoom]          = useState("standard");
+  const [exactNum,       setExactNum]      = useState(null);
+  const [bigSmall,       setBigSmall]      = useState(null);
+  const [oddEven,        setOddEven]       = useState(null);
+  const [riseFall,       setRiseFall]      = useState(null);
+
+  const [baseAmount,     setBaseAmount]    = useState(null);
+  const [amount,         setAmount]        = useState(null);
+
+  const [change,         setChange]        = useState({ val: 110.65, pct: 0.21, up: true });
+  const [betSuccess,     setBetSuccess]    = useState(false);
+  const [roundClosed,    setRoundClosed]   = useState(false);
+  const [timerStarted,   setTimerStarted]  = useState(false);
   const [currentRoundId, setCurrentRoundId] = useState(null);
-  const [roundEndTime,   setRoundEndTime]   = useState(null);
-  const [poolTotal, setPoolTotal] = useState("0.00");
-  const [liveBtcPrice, setLiveBtcPrice] = useState(103284);
-  const [myBets,       setMyBets]       = useState([]);
-const [myBetsTotal,  setMyBetsTotal]  = useState(0);
-const [roundBets,    setRoundBets]    = useState([]);
-const [roundBetsPool, setRoundBetsPool] = useState("0.00");
-const [betsLoading,  setBetsLoading]  = useState(false);
+  const [roundEndTime,   setRoundEndTime]  = useState(null);
+  const [poolTotal,      setPoolTotal]     = useState("0.00");
+  const [liveBtcPrice,   setLiveBtcPrice]  = useState(103284);
+  const [myBets,         setMyBets]        = useState([]);
+  const [myBetsTotal,    setMyBetsTotal]   = useState(0);
+  const [roundBets,      setRoundBets]     = useState([]);
+  const [roundBetsPool,  setRoundBetsPool] = useState("0.00");
+  const [betsLoading,    setBetsLoading]   = useState(false);
+  const [betLoading,     setBetLoading]    = useState(false);
 
-  const timerRef   = useRef(null);
-  const minsRef    = useRef(null);  // direct DOM update — no re-render
-  const secsRef    = useRef(null);
-  const timerRowRef = useRef(null);
-   const timeLeftRef = useRef(0); // starts at 0 — timer off
-  const [betLoading, setBetLoading] = useState(false);
-  const handlePriceUpdate = useCallback((p) => {
-  setLiveBtcPrice(p);
-}, []);
+  const timerRef     = useRef(null);
+  const minsRef      = useRef(null);
+  const secsRef      = useRef(null);
+  const timerRowRef  = useRef(null);
+  const timeLeftRef  = useRef(0);
+  const currentRoundIdRef = useRef(null);
 
-const handleRoundBets = useCallback(async (roundId) => {
-  if (!roundId) return;
-  setBetsLoading(true);
-  try {
-    const tokenType  = localStorage.getItem("cpx_token_type") || "Bearer";
-    const tokenValue = localStorage.getItem("cpx_token") || "";
-    const authToken  = `${tokenType} ${tokenValue}`;
+  const handlePriceUpdate = useCallback((p) => setLiveBtcPrice(p), []);
 
-    const res = await fetch(`${BASE}/round-bets/${roundId}`, {
-      headers: { Accept: "application/json", Authorization: authToken },
-    });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json.status && json.round) {
-      setRoundBets(json.round.bets || []);
-      setRoundBetsPool(json.round.total_pool_amount || "0.00");
+  // ── Round Bets ──────────────────────────────────────────────
+  const handleRoundBets = useCallback(async (roundId) => {
+    if (!roundId) return;
+    setBetsLoading(true);
+    try {
+      const res = await fetch(`${BASE}/round-bets/${roundId}`, {
+        headers: { Accept: "application/json", Authorization: getToken() },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.status && json.round) {
+        setRoundBets(json.round.bets || []);
+        setRoundBetsPool(json.round.total_pool_amount || "0.00");
+      }
+    } catch (err) {
+      console.error("Round bets error:", err);
+    } finally {
+      setBetsLoading(false);
     }
-  } catch (err) {
-    console.error("Round bets error:", err);
-  } finally {
-    setBetsLoading(false);
-  }
-}, []);
+  }, []);
 
-const handleMyBets = useCallback(async () => {
-  try {
-    const tokenType  = localStorage.getItem("cpx_token_type") || "Bearer";
-    const tokenValue = localStorage.getItem("cpx_token") || "";
-    const authToken  = `${tokenType} ${tokenValue}`;
-
-    const res = await fetch(`${BASE}/my-bets`, {
-      headers: { Accept: "application/json", Authorization: authToken },
-    });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json.status) {
-      setMyBets(json.bets || []);
-      setMyBetsTotal(json.total_bets || 0);
+  // ── My Bets ─────────────────────────────────────────────────
+  const handleMyBets = useCallback(async () => {
+    try {
+      const res = await fetch(`${BASE}/my-bets`, {
+        headers: { Accept: "application/json", Authorization: getToken() },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.status) {
+        setMyBets(json.bets || []);
+        setMyBetsTotal(json.total_bets || 0);
+      }
+    } catch (err) {
+      console.error("My bets error:", err);
     }
-  } catch (err) {
-    console.error("My bets error:", err);
-  }
-}, []);
-// ── Fetch current round ───────────────────────────────────────────────────────
-const handleCurrentRound = useCallback(async () => {
-  try {
-    const tokenType  = localStorage.getItem("cpx_token_type") || "Bearer";
-    const tokenValue = localStorage.getItem("cpx_token") || "";
-    const authToken  = `${tokenType} ${tokenValue}`;
+  }, []);
 
-    const res = await fetch(`${BASE}/current-round`, {
-      headers: { Accept: "application/json", Authorization: authToken },
-    });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json.status && json.data) {
-  setCurrentRoundId(json.data.id);
-  setPoolTotal(json.data.amount || "0.00");
-  const secs = Math.max(0, Math.floor(json.data.remaining_seconds || 0));
-  timeLeftRef.current = secs;
-  if (json.data.end_time) setRoundEndTime(json.data.end_time);
+  // ── Start / Reset Timer ──────────────────────────────────────
+  const startTimer = useCallback((secs) => {
+    if (timerRef.current) clearInterval(timerRef.current);
 
-  // ✅ YEH ADD KARO — backend time milte hi timer start
-  if (secs > 0) {
+    timeLeftRef.current = secs;
+
+    if (minsRef.current) minsRef.current.textContent = String(Math.floor(secs / 60)).padStart(2, "0");
+    if (secsRef.current) secsRef.current.textContent = String(secs % 60).padStart(2, "0");
+
+    if (secs <= 0) {
+      setRoundClosed(true);
+      return;
+    }
+
+    setRoundClosed(false);
     setTimerStarted(true);
-  }
+  }, []);
 
-  handleRoundBets(json.data.id);
-}
-  } catch (err) {
-    console.error("Fetch error:", err);
-  }
-}, [handleRoundBets]);
+  // ── Fetch Current Round ──────────────────────────────────────
+  const handleCurrentRound = useCallback(async () => {
+    try {
+      const res = await fetch(`${BASE}/current-round`, {
+        headers: { Accept: "application/json", Authorization: getToken() },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
 
+      if (json.status && json.data) {
+        const newRoundId = json.data.id;
 
-useEffect(() => {
-  handleCurrentRound().then(() => {
-  });
-  handleMyBets();
-}, [handleCurrentRound, handleMyBets]);
+        const isNewRound = currentRoundIdRef.current !== newRoundId;
+        currentRoundIdRef.current = newRoundId;
 
-  // ── Countdown timer — updates DOM directly, zero re-renders ─────────────────
-useEffect(() => {
-    if (!timerStarted) return; // don't run until bet placed
+        setCurrentRoundId(newRoundId);
+        setPoolTotal(json.data.amount || "0.00");
+
+        const parsed = parseFloat(json.data.amount || "5");
+        const serverAmt = Number.isInteger(parsed) ? parsed : Math.round(parsed);
+        const base = Math.max(1, serverAmt);
+
+        setBaseAmount((prev) => {
+          if (prev === null || isNewRound) return base;
+          return prev;
+        });
+        setAmount((prev) => {
+          if (prev === null || isNewRound) return base;
+          if (prev % base !== 0) return base;
+          return prev;
+        });
+
+        const secs = Math.max(0, Math.floor(json.data.remaining_seconds || 0));
+        if (json.data.end_time) setRoundEndTime(json.data.end_time);
+
+        if (isNewRound) {
+          startTimer(secs);
+          handleRoundBets(newRoundId);
+        } else {
+          const currentLeft = timeLeftRef.current;
+          if (Math.abs(currentLeft - secs) > 3) {
+            startTimer(secs);
+          }
+        }
+      }
+    } catch (err) {
+      console.error("Fetch error:", err);
+    }
+  }, [handleRoundBets, startTimer]);
+
+  // ── Initial load + Polling every 15s ────────────────────────
+  useEffect(() => {
+    handleCurrentRound();
+    handleMyBets();
+
+    const pollInterval = setInterval(() => {
+      handleCurrentRound();
+      handleMyBets();
+    }, POLL_INTERVAL);
+
+    return () => clearInterval(pollInterval);
+  }, [handleCurrentRound, handleMyBets]);
+
+  // ── Timer tick ───────────────────────────────────────────────
+  useEffect(() => {
+    if (!timerStarted) return;
+
     const tick = () => {
       const t = timeLeftRef.current;
       if (t <= 1) {
         timeLeftRef.current = 0;
         if (minsRef.current) minsRef.current.textContent = "00";
         if (secsRef.current) secsRef.current.textContent = "00";
-        setRoundClosed(true);     // lock UI
-        clearInterval(timerRef.current); // stop ticking
+        setRoundClosed(true);
+        setTimerStarted(false);
+        clearInterval(timerRef.current);
         return;
       }
       timeLeftRef.current = t - 1;
@@ -187,84 +242,109 @@ useEffect(() => {
         setTimeout(() => timerRowRef.current?.classList.remove("timer-pulse"), 300);
       }
     };
+
     timerRef.current = setInterval(tick, 1000);
     return () => clearInterval(timerRef.current);
-  }, [timerStarted]); // re-runs only when timer is kicked off
+  }, [timerStarted]);
 
-  // ── Amount helpers ────────────────────────────────────────────────────────
-  const increaseAmount = () => setAmount((prev) => Math.min(prev + AMOUNT_STEP, AMOUNT_MAX));
-  const decreaseAmount = () => setAmount((prev) => Math.max(prev - AMOUNT_STEP, AMOUNT_MIN));
+  // ── Round closed → auto fetch new round after 5s ────────────
+  useEffect(() => {
+    if (!roundClosed) return;
 
-  // ── Derived ───────────────────────────────────────────────────────────────
-  const allSelected = exactNum !== null && bigSmall && oddEven && riseFall;
-  const initMins = "00";
-  const initSecs = "00";
-
-  // ── Fake place bet ────────────────────────────────────────────────────────
- const handlePlaceBet = useCallback(async () => {
-  if (!allSelected || !currentRoundId) return;
-
-  setBetLoading(true);
-  setBetSuccess(false);
-
-  try {
-    const tokenType  = localStorage.getItem("cpx_token_type") || "Bearer";
-    const tokenValue = localStorage.getItem("cpx_token") || "";
-    const authToken  = `${tokenType} ${tokenValue}`;
-
-    // question_2_ans: big=0(High), small=1(Low) — DB schema: 0=Big,1=Small
-    // question_3_ans: odd=0, even=1 — DB schema: 0=Odd,1=Even
-    // question_4_ans: rise=0, fall=1 — DB schema: 0=Rise,1=Fall
-    const body = {
-      round_id:       currentRoundId,
-      amount:         amount,
-      question_1_ans: exactNum,
-      question_2_ans: bigSmall === "big" ? 0 : 1,
-      question_3_ans: oddEven  === "odd" ? 0 : 1,
-      question_4_ans: riseFall === "rise" ? 0 : 1,
-    };
-
-    const res = await fetch(`${BASE}/place-bet`, {
-      method:  "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept:         "application/json",
-        Authorization:  authToken,
-      },
-      body: JSON.stringify(body),
-    });
-
-    const json = await res.json();
-
-    if (json.status) {
-       
-      setBetSuccess(true);
+    const t = setTimeout(() => {
+      setExactNum(null);
+      setBigSmall(null);
+      setOddEven(null);
+      setRiseFall(null);
+      handleCurrentRound();
       handleMyBets();
-handleRoundBets(currentRoundId);
-      // 3 sec baad reset
-      setTimeout(() => {
-        setBetSuccess(false);
-        // selections reset
-        setExactNum(null);
-        setBigSmall(null);
-        setOddEven(null);
-        setRiseFall(null);
-        setAmount(5);
-      }, 3000);
-    } else {
-      alert(json.message || "Bet failed. Please try again.");
-    }
+    }, 5000);
 
-  } catch (err) {
-    console.error("Place bet error:", err);
-    alert("Network error. Please try again.");
-  } finally {
-    setBetLoading(false);
-  }
-}, [allSelected, currentRoundId, amount, exactNum, bigSmall, oddEven, riseFall]);
+    return () => clearTimeout(t);
+  }, [roundClosed, handleCurrentRound, handleMyBets]);
+
+  // ── Amount controls ──────────────────────────────────────────
+  const increaseAmount = () => {
+    setAmount((prev) => {
+      const base = baseAmount ?? 5;
+      return Math.min(prev + base, AMOUNT_MAX);
+    });
+  };
+
+  const decreaseAmount = () => {
+    setAmount((prev) => {
+      const base = baseAmount ?? 5;
+      if (prev <= base) return base;
+      return Math.max(prev - base, base);
+    });
+  };
+
+  const quickOptions = baseAmount
+    ? [1, 2, 3, 4, 5]
+        .map((m) => baseAmount * m)
+        .filter((v) => v <= AMOUNT_MAX)
+    : [];
+
+  const allSelected  = exactNum !== null && bigSmall && oddEven && riseFall;
+  const amountLoaded = baseAmount !== null && amount !== null;
+
+  // ── Place Bet ────────────────────────────────────────────────
+  const handlePlaceBet = useCallback(async () => {
+    if (!allSelected || !currentRoundId || amount === null) return;
+
+    setBetLoading(true);
+    setBetSuccess(false);
+
+    try {
+      const body = {
+        round_id:       currentRoundId,
+        amount:         amount,
+        question_1_ans: exactNum,
+        question_2_ans: bigSmall === "big"  ? 0 : 1,
+        question_3_ans: oddEven  === "odd"  ? 0 : 1,
+        question_4_ans: riseFall === "rise" ? 0 : 1,
+      };
+
+      const res = await fetch(`${BASE}/place-bet`, {
+        method:  "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept:         "application/json",
+          Authorization:  getToken(),
+        },
+        body: JSON.stringify(body),
+      });
+
+      const json = await res.json();
+
+      if (json.status) {
+        setBetSuccess(true);
+        addToast("Bet placed successfully!", "success");
+        handleMyBets();
+        handleRoundBets(currentRoundId);
+        setTimeout(() => {
+          setBetSuccess(false);
+          setExactNum(null);
+          setBigSmall(null);
+          setOddEven(null);
+          setRiseFall(null);
+          setAmount(baseAmount ?? 5);
+        }, 3000);
+      } else {
+        addToast(json.message || "Bet failed. Please try again.", "error");
+      }
+    } catch (err) {
+      console.error("Place bet error:", err);
+      addToast("Network error. Please try again.", "error");
+    } finally {
+      setBetLoading(false);
+    }
+  }, [allSelected, currentRoundId, amount, exactNum, bigSmall, oddEven, riseFall, baseAmount, addToast, handleMyBets, handleRoundBets]);
 
   return (
     <div className="outer">
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
+
       <div className="bg-grid" />
       <div className="bg-orb-1" />
       <div className="bg-orb-2" />
@@ -393,12 +473,12 @@ handleRoundBets(currentRoundId);
                 <div className="closes-label">ROUND CLOSES IN</div>
                 <div className="timer-row" ref={timerRowRef}>
                   <div className="timer-block">
-                    <span className="timer-digit" ref={minsRef}>{initMins}</span>
+                    <span className="timer-digit" ref={minsRef}>00</span>
                     <span className="timer-unit">MIN</span>
                   </div>
                   <span className="timer-colon">:</span>
                   <div className="timer-block">
-                    <span className="timer-digit" ref={secsRef}>{initSecs}</span>
+                    <span className="timer-digit" ref={secsRef}>00</span>
                     <span className="timer-unit">SEC</span>
                   </div>
                 </div>
@@ -457,32 +537,120 @@ handleRoundBets(currentRoundId);
           <div className="amount-card">
             <div className="amount-header">
               <span className="amount-label">CHOOSE YOUR BET</span>
+              {/* ✅ FIX: Show $00 instead of LOADING... when API not loaded */}
               <span style={{ fontFamily: "var(--font-m)", fontSize: 10, color: "var(--text-muted)" }}>
-                MIN ${AMOUNT_MIN} · MAX ${AMOUNT_MAX}
+                {amountLoaded
+                  ? `MIN $${baseAmount} · MAX $${AMOUNT_MAX}`
+                  : `MIN $00 · MAX $${AMOUNT_MAX}`}
               </span>
             </div>
 
-            <div className="amount-stepper-row">
-              <button className="stepper-btn stepper-minus" onClick={decreaseAmount} disabled={amount <= AMOUNT_MIN}>−</button>
-              <div className="amount-display-box">
-                <span className="t-icon-lg">$</span>
-                <span className="amount-val-lg">{amount}</span>
-                <span className="amount-cur-lbl">USDT</span>
-              </div>
-              <button className="stepper-btn stepper-plus" onClick={increaseAmount} disabled={amount >= AMOUNT_MAX}>+</button>
-            </div>
+            {/* ✅ FIX: Show $00 stepper UI instead of shimmer skeleton when not loaded */}
+            {!amountLoaded ? (
+              <>
+                {/* Stepper with $00 placeholder */}
+                <div className="amount-stepper-row">
+                  <button
+                    className="stepper-btn stepper-minus"
+                    disabled
+                  >−</button>
 
-            <div className="amount-quick-row">
-              {[5, 10, 25, 50, 100].map((a) => (
-                <button
-                  key={a}
-                  className={`amount-quick-btn ${amount === a ? "amount-quick-active" : ""}`}
-                  onClick={() => setAmount(a)}
-                >
-                  {a}
-                </button>
-              ))}
-            </div>
+                  <div className="amount-display-box">
+                    <span className="t-icon-lg">$</span>
+                    <span className="amount-val-lg">00</span>
+                    <span className="amount-cur-lbl">USDT</span>
+                  </div>
+
+                  <button
+                    className="stepper-btn stepper-plus"
+                    disabled
+                  >+</button>
+                </div>
+
+                {/* Quick picks placeholder */}
+                <div className="amount-quick-row">
+                  <button className="amount-quick-btn" disabled>MIN</button>
+                  <button className="amount-quick-btn" disabled>2x</button>
+                  <button className="amount-quick-btn" disabled>3x</button>
+                  <button className="amount-quick-btn" disabled>4x</button>
+                  <button className="amount-quick-btn" disabled>5x</button>
+                </div>
+
+                {/* Info badge with $00 */}
+                <div style={{
+                  marginTop: 8,
+                  background: "rgba(255,215,0,0.05)",
+                  border: "1px solid rgba(255,215,0,0.15)",
+                  borderRadius: 8,
+                  padding: "6px 40px",
+                  fontSize: 10,
+                  color: "rgba(255,215,0,0.65)",
+                  fontFamily: "var(--font-d)",
+                  letterSpacing: "0.4px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 20,
+                }}>
+                  Min bet <strong style={{ color: "#FFD700" }}>$00</strong>
+                  &nbsp;&nbsp;&nbsp; Max <strong style={{ color: "#FFD700" }}>${AMOUNT_MAX}</strong>
+                </div>
+              </>
+            ) : (
+              <>
+                {/* Stepper: [ − ]  [ $25 USDT ]  [ + ] */}
+                <div className="amount-stepper-row">
+                  <button
+                    className="stepper-btn stepper-minus"
+                    onClick={decreaseAmount}
+                    disabled={amount <= baseAmount}
+                  >−</button>
+
+                  <div className="amount-display-box">
+                    <span className="t-icon-lg">$</span>
+                    <span className="amount-val-lg">{amount}</span>
+                    <span className="amount-cur-lbl">USDT</span>
+                  </div>
+
+                  <button
+                    className="stepper-btn stepper-plus"
+                    onClick={increaseAmount}
+                    disabled={amount >= AMOUNT_MAX}
+                  >+</button>
+                </div>
+
+                {/* Quick picks: MIN, 2x, 3x, 4x, 5x */}
+                <div className="amount-quick-row">
+                  {quickOptions.map((v, i) => (
+                    <button
+                      key={v}
+                      className={`amount-quick-btn ${amount === v ? "amount-quick-active" : ""}`}
+                      onClick={() => setAmount(v)}
+                    >
+                      {i === 0 ? `MIN` : `${i + 1}x`}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Info badge */}
+                <div style={{
+                  marginTop: 8,
+                  background: "rgba(255,215,0,0.05)",
+                  border: "1px solid rgba(255,215,0,0.15)",
+                  borderRadius: 8,
+                  padding: "6px 40px",
+                  fontSize: 10,
+                  color: "rgba(255,215,0,0.65)",
+                  fontFamily: "var(--font-d)",
+                  letterSpacing: "0.4px",
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 20,
+                }}>
+                  Min bet <strong style={{ color: "#FFD700" }}>${baseAmount}</strong>
+                  &nbsp;  &nbsp; Max <strong style={{ color: "#FFD700" }}>${AMOUNT_MAX}</strong>
+                </div>
+              </>
+            )}
           </div>
 
           {/* ── MAKE YOUR PREDICTION ── */}
@@ -492,7 +660,7 @@ handleRoundBets(currentRoundId);
             <div className="section-line" />
           </div>
 
-          {/* PRED 1 — EXACT NUMBER */}
+          {/* PRED 1 */}
           <div className="pred-card" style={{ "--pc": "#FFD700" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
@@ -504,18 +672,12 @@ handleRoundBets(currentRoundId);
             </div>
             <div className="num-grid">
               {[0,1,2,3,4,5,6,7,8,9].map((n) => (
-                <button
-                  key={n}
-                  className={`num-btn ${exactNum === n ? "num-btn-active" : ""}`}
-                  onClick={() => setExactNum(n)}
-                >
-                  {n}
-                </button>
+                <button key={n} className={`num-btn ${exactNum === n ? "num-btn-active" : ""}`} onClick={() => setExactNum(n)}>{n}</button>
               ))}
             </div>
           </div>
 
-          {/* PRED 2 — HIGH / LOW */}
+          {/* PRED 2 */}
           <div className="pred-card" style={{ "--pc": "#4A90D9" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
@@ -530,19 +692,12 @@ handleRoundBets(currentRoundId);
                 { id: "big",   label: "HIGH 📈", tc: "rgba(74,144,217,0.75)" },
                 { id: "small", label: "LOW  📉", tc: "rgba(255,77,109,0.75)" },
               ].map((o) => (
-                <button
-                  key={o.id}
-                  className={`toggle-btn ${bigSmall === o.id ? "toggle-btn-active" : ""}`}
-                  style={{ "--tc": o.tc }}
-                  onClick={() => setBigSmall(o.id)}
-                >
-                  {o.label}
-                </button>
+                <button key={o.id} className={`toggle-btn ${bigSmall === o.id ? "toggle-btn-active" : ""}`} style={{ "--tc": o.tc }} onClick={() => setBigSmall(o.id)}>{o.label}</button>
               ))}
             </div>
           </div>
 
-          {/* PRED 3 — ODD / EVEN */}
+          {/* PRED 3 */}
           <div className="pred-card" style={{ "--pc": "#00D4FF" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
@@ -557,19 +712,12 @@ handleRoundBets(currentRoundId);
                 { id: "odd",  label: "ODD 🎯",  tc: "rgba(0,212,255,0.75)" },
                 { id: "even", label: "EVEN 🎰", tc: "rgba(255,215,0,0.75)" },
               ].map((o) => (
-                <button
-                  key={o.id}
-                  className={`toggle-btn ${oddEven === o.id ? "toggle-btn-active" : ""}`}
-                  style={{ "--tc": o.tc }}
-                  onClick={() => setOddEven(o.id)}
-                >
-                  {o.label}
-                </button>
+                <button key={o.id} className={`toggle-btn ${oddEven === o.id ? "toggle-btn-active" : ""}`} style={{ "--tc": o.tc }} onClick={() => setOddEven(o.id)}>{o.label}</button>
               ))}
             </div>
           </div>
 
-          {/* PRED 4 — RISE / FALL */}
+          {/* PRED 4 */}
           <div className="pred-card" style={{ "--pc": "#00FFB2" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
@@ -584,43 +732,43 @@ handleRoundBets(currentRoundId);
                 { id: "rise", label: "🚀 RISE", tc: "rgba(0,255,178,0.75)" },
                 { id: "fall", label: "💥 FALL", tc: "rgba(255,77,109,0.75)" },
               ].map((o) => (
-                <button
-                  key={o.id}
-                  className={`toggle-btn ${riseFall === o.id ? "toggle-btn-active" : ""}`}
-                  style={{ "--tc": o.tc }}
-                  onClick={() => setRiseFall(o.id)}
-                >
-                  {o.label}
-                </button>
+                <button key={o.id} className={`toggle-btn ${riseFall === o.id ? "toggle-btn-active" : ""}`} style={{ "--tc": o.tc }} onClick={() => setRiseFall(o.id)}>{o.label}</button>
               ))}
             </div>
           </div>
-            {roundClosed && (
-    <div style={{background:"rgba(255,77,109,0.1)",border:"1px solid rgba(255,77,109,0.3)",
-      borderRadius:60,padding:"12px 16px",textAlign:"center",fontSize:13,
-      color:"#FF4D6D",fontWeight:700,letterSpacing:0.5}}>
-      🔒 ROUND CLOSED — Awaiting results
-    </div>
-  )}
+
+          {/* Round closed banner */}
+          {roundClosed && (
+            <div style={{
+              background: "rgba(255,77,109,0.1)",
+              border: "1px solid rgba(255,77,109,0.3)",
+              borderRadius: 60, padding: "12px 16px",
+              textAlign: "center", fontSize: 13,
+              color: "#FF4D6D", fontWeight: 700, letterSpacing: 0.5,
+              marginBottom: 10,
+            }}>
+              🔒 ROUND CLOSED — Naya round 5 seconds mein load ho raha hai...
+            </div>
+          )}
 
           {/* ── CONFIRM BUTTON ── */}
-         <button
-  onClick={handlePlaceBet}
-  className={`confirm-btn ${(!allSelected || betLoading || roundClosed) ? "confirm-disabled" : ""}`}
-  disabled={!allSelected || betLoading || roundClosed}
->
-  <div className="confirm-btn-glow" />
-  <span style={{ position: "relative", zIndex: 1 }}>
-    {betLoading
-      ? "PLACING BET..."
-      : betSuccess
-      ? "✓ BET PLACED SUCCESSFULLY!"
-      : `CONFIRM PREDICTION · $${amount}`}
-  </span>
-  {!betSuccess && !betLoading && (
-    <span style={{ position: "relative", zIndex: 1, fontSize: 18, fontWeight: 900 }}>→</span>
-  )}
-</button>
+          <button
+            onClick={handlePlaceBet}
+            className={`confirm-btn ${(!allSelected || betLoading || roundClosed || !amountLoaded) ? "confirm-disabled" : ""}`}
+            disabled={!allSelected || betLoading || roundClosed || !amountLoaded}
+          >
+            <div className="confirm-btn-glow" />
+            <span style={{ position: "relative", zIndex: 1 }}>
+              {betLoading
+                ? "PLACING BET..."
+                : betSuccess
+                ? "✓ BET PLACED SUCCESSFULLY!"
+                : `CONFIRM PREDICTION · $${amountLoaded ? amount : "00"}`}
+            </span>
+            {!betSuccess && !betLoading && (
+              <span style={{ position: "relative", zIndex: 1, fontSize: 18, fontWeight: 900 }}>→</span>
+            )}
+          </button>
 
           {/* ── PRIZE DISTRIBUTION ── */}
           <div className="section-label" style={{ marginTop: 6 }}>
@@ -637,104 +785,81 @@ handleRoundBets(currentRoundId);
                 <span className="pred-sub">Automated after result confirmation</span>
               </div>
             </div>
-
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", background: "rgba(255,215,0,0.04)", border: "1px solid rgba(255,215,0,0.1)", borderRadius: 10, padding: "8px 14px", marginBottom: 10 }}>
-              <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>TOTAL POOL</span>
-              <span style={{ fontFamily: "var(--font-d)", fontSize: 14, color: "var(--gold)", fontWeight: 700 }}>$85.00</span>
+            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",background:"rgba(255,215,0,0.04)",border:"1px solid rgba(255,215,0,0.1)",borderRadius:10,padding:"8px 14px",marginBottom:10 }}>
+              <span style={{ fontSize:11,color:"var(--text-muted)",fontWeight:600 }}>TOTAL POOL</span>
+              <span style={{ fontFamily:"var(--font-d)",fontSize:14,color:"var(--gold)",fontWeight:700 }}>${parseFloat(poolTotal).toFixed(2)}</span>
             </div>
-
             <div className="prize-row">
               <div className="prize-item">
                 <div className="prize-pct">80%</div>
                 <div className="prize-lbl">WINNERS</div>
-                <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 4, letterSpacing: 0.3 }}>Shared by correct predictors</div>
+                <div style={{ fontSize:9,color:"var(--text-muted)",marginTop:4,letterSpacing:0.3 }}>Shared by correct predictors</div>
               </div>
               <div className="prize-item">
-                <div className="prize-pct" style={{ color: "var(--cyan)", textShadow: "0 0 12px rgba(0,212,255,0.4)" }}>15%</div>
+                <div className="prize-pct" style={{ color:"var(--cyan)",textShadow:"0 0 12px rgba(0,212,255,0.4)" }}>15%</div>
                 <div className="prize-lbl">PLATFORM</div>
-                <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 4, letterSpacing: 0.3 }}>Maintenance & ops</div>
+                <div style={{ fontSize:9,color:"var(--text-muted)",marginTop:4,letterSpacing:0.3 }}>Maintenance & ops</div>
               </div>
               <div className="prize-item">
-                <div className="prize-pct" style={{ color: "var(--green)", textShadow: "0 0 12px rgba(0,255,178,0.4)" }}>5%</div>
+                <div className="prize-pct" style={{ color:"var(--green)",textShadow:"0 0 12px rgba(0,255,178,0.4)" }}>5%</div>
                 <div className="prize-lbl">REFERRAL</div>
-                <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 4, letterSpacing: 0.3 }}>Referrer bonus</div>
+                <div style={{ fontSize:9,color:"var(--text-muted)",marginTop:4,letterSpacing:0.3 }}>Referrer bonus</div>
               </div>
             </div>
-
-            <div style={{ marginTop: 12, background: "rgba(0,255,178,0.04)", border: "1px solid rgba(0,255,178,0.12)", borderRadius: 10, padding: "10px 14px", display: "flex", gap: 10, alignItems: "flex-start" }}>
-              <span style={{ fontSize: 16 }}>💡</span>
-              <span style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.6 }}>
+            <div style={{ marginTop:12,background:"rgba(0,255,178,0.04)",border:"1px solid rgba(0,255,178,0.12)",borderRadius:10,padding:"10px 14px",display:"flex",gap:10,alignItems:"flex-start" }}>
+              <span style={{ fontSize:16 }}>💡</span>
+              <span style={{ fontSize:11,color:"var(--text-muted)",lineHeight:1.6 }}>
                 The more predictions you get right, the higher your share of the 80% prize pool. All 4 correct = maximum reward!
               </span>
             </div>
           </div>
 
-                    {/* ── MY BETS (hard-coded) ── */}
-         {/* ── MY BETS ── */}
-<div className="section-label" style={{ marginTop: 6 }}>
-  <div className="section-line" />
-  <span className="section-text">MY BETS</span>
-  <div className="section-line" />
-</div>
-
-<div className="lb-card" style={{ marginBottom: 14 }}>
-  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-    <span style={{ fontFamily: "var(--font-d)", fontSize: 10, color: "var(--cyan)", letterSpacing: 1 }}>YOUR HISTORY</span>
-    <span style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--gold)" }}>{myBetsTotal} TOTAL</span>
-  </div>
-
-  {myBets.length === 0 && (
-    <div style={{ textAlign: "center", padding: "20px 0", color: "var(--text-muted)", fontSize: 12 }}>
-      No bets placed yet
-    </div>
-  )}
-
-  {myBets.map((bet) => {
-    const isWin  = parseFloat(bet.win_amount) > 0;
-    const isLoss = parseFloat(bet.loss_amount) > 0;
-    const isPending = !isWin && !isLoss;
-    return (
-      <div key={bet.id} className="lb-row">
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, minWidth: 36 }}>
-          <span style={{ fontFamily: "var(--font-d)", fontSize: 8, color: "var(--text-muted)", letterSpacing: 0.5 }}>RND</span>
-          <span style={{ fontFamily: "var(--font-m)", fontSize: 12, color: "var(--cyan)", fontWeight: 700 }}>#{bet.round_id}</span>
-        </div>
-        <div className="lb-info">
-          <div className="lb-streak">
-            Digit: {bet.question_1_ans} &middot;{" "}
-            {bet.question_2_ans === 0 ? "HIGH" : "LOW"} &middot;{" "}
-            {bet.question_3_ans === 0 ? "ODD" : "EVEN"} &middot;{" "}
-            {bet.question_4_ans === 0 ? "RISE" : "FALL"}
+          {/* ── MY BETS ── */}
+          <div className="section-label" style={{ marginTop: 6 }}>
+            <div className="section-line" />
+            <span className="section-text">MY BETS</span>
+            <div className="section-line" />
           </div>
-          <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 2 }}>
-            {new Date(bet.created_at).toLocaleString()}
-          </div>
-        </div>
-        <div style={{ textAlign: "right" }}>
-          <div style={{ fontFamily: "var(--font-m)", fontSize: 12, color: "var(--gold)" }}>
-            ${parseFloat(bet.amount).toFixed(2)}
-          </div>
-          {isWin && (
-            <div style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--green)", fontWeight: 700 }}>
-              +${parseFloat(bet.win_amount).toFixed(2)}
+
+          <div className="lb-card" style={{ marginBottom: 14 }}>
+            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10 }}>
+              <span style={{ fontFamily:"var(--font-d)",fontSize:10,color:"var(--cyan)",letterSpacing:1 }}>YOUR HISTORY</span>
+              <span style={{ fontFamily:"var(--font-m)",fontSize:11,color:"var(--gold)" }}>{myBetsTotal} TOTAL</span>
             </div>
-          )}
-          {isLoss && !isWin && (
-            <div style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--red)" }}>
-              -${parseFloat(bet.loss_amount).toFixed(2)}
-            </div>
-          )}
-          {isPending && (
-            <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 2 }}>PENDING</div>
-          )}
-        </div>
-      </div>
-    );
-  })}
-</div>
+            {myBets.length === 0 && (
+              <div style={{ textAlign:"center",padding:"20px 0",color:"var(--text-muted)",fontSize:12 }}>No bets placed yet</div>
+            )}
+            {myBets.map((bet) => {
+              const isWin     = parseFloat(bet.win_amount) > 0;
+              const isLoss    = parseFloat(bet.loss_amount) > 0;
+              const isPending = !isWin && !isLoss;
+              return (
+                <div key={bet.id} className="lb-row">
+                  <div style={{ display:"flex",flexDirection:"column",alignItems:"center",gap:2,minWidth:36 }}>
+                    <span style={{ fontFamily:"var(--font-d)",fontSize:8,color:"var(--text-muted)",letterSpacing:0.5 }}>RND</span>
+                    <span style={{ fontFamily:"var(--font-m)",fontSize:12,color:"var(--cyan)",fontWeight:700 }}>#{bet.round_id}</span>
+                  </div>
+                  <div className="lb-info">
+                    <div className="lb-streak">
+                      Digit: {bet.question_1_ans} &middot;{" "}
+                      {bet.question_2_ans === 0 ? "HIGH" : "LOW"} &middot;{" "}
+                      {bet.question_3_ans === 0 ? "ODD" : "EVEN"} &middot;{" "}
+                      {bet.question_4_ans === 0 ? "RISE" : "FALL"}
+                    </div>
+                    <div style={{ fontSize:9,color:"var(--text-muted)",marginTop:2 }}>{new Date(bet.created_at).toLocaleString()}</div>
+                  </div>
+                  <div style={{ textAlign:"right" }}>
+                    <div style={{ fontFamily:"var(--font-m)",fontSize:12,color:"var(--gold)" }}>${parseFloat(bet.amount).toFixed(2)}</div>
+                    {isWin && <div style={{ fontFamily:"var(--font-m)",fontSize:11,color:"var(--green)",fontWeight:700 }}>+${parseFloat(bet.win_amount).toFixed(2)}</div>}
+                    {isLoss && !isWin && <div style={{ fontFamily:"var(--font-m)",fontSize:11,color:"var(--red)" }}>-${parseFloat(bet.loss_amount).toFixed(2)}</div>}
+                    {isPending && <div style={{ fontSize:9,color:"var(--text-muted)",marginTop:2 }}>PENDING</div>}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
 
-         
-                  {/* ── ROUND PARTICIPANTS ── */}
+          {/* ── ROUND PARTICIPANTS ── */}
           <div className="section-label" style={{ marginTop: 6 }}>
             <div className="section-line" />
             <span className="section-text">ROUND PARTICIPANTS</span>
@@ -742,40 +867,23 @@ handleRoundBets(currentRoundId);
           </div>
 
           <div className="lb-card" style={{ marginBottom: 14 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-              <span style={{ fontFamily: "var(--font-d)", fontSize: 10, color: "var(--cyan)", letterSpacing: 1 }}>
-                {currentRoundId ? "ROUND #" + String(currentRoundId).padStart(6, "0") : "ROUND 00000"}
+            <div style={{ display:"flex",alignItems:"center",justifyContent:"space-between",marginBottom:10 }}>
+              <span style={{ fontFamily:"var(--font-d)",fontSize:10,color:"var(--cyan)",letterSpacing:1 }}>
+                {currentRoundId ? "ROUND #" + String(currentRoundId).padStart(6, "0") : "ROUND 000000"}
               </span>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--gold)" }}>
-                  {roundBets.length} BETS
-                </span>
-                <span style={{ fontFamily: "var(--font-m)", fontSize: 10, color: "var(--green)", background: "rgba(0,255,178,0.07)", border: "1px solid rgba(0,255,178,0.15)", borderRadius: 6, padding: "2px 8px" }}>
+              <div style={{ display:"flex",alignItems:"center",gap:8 }}>
+                <span style={{ fontFamily:"var(--font-m)",fontSize:11,color:"var(--gold)" }}>{roundBets.length} BETS</span>
+                <span style={{ fontFamily:"var(--font-m)",fontSize:10,color:"var(--green)",background:"rgba(0,255,178,0.07)",border:"1px solid rgba(0,255,178,0.15)",borderRadius:6,padding:"2px 8px" }}>
                   Pool ${parseFloat(roundBetsPool).toFixed(2)}
                 </span>
               </div>
             </div>
-
-            {betsLoading && (
-              <div style={{ textAlign: "center", padding: "20px 0", color: "var(--text-muted)", fontSize: 12 }}>
-                Loading...
-              </div>
-            )}
-
-            {!betsLoading && roundBets.length === 0 && (
-              <div style={{ textAlign: "center", padding: "20px 0", color: "var(--text-muted)", fontSize: 12 }}>
-                No participants yet
-              </div>
-            )}
-
+            {betsLoading && <div style={{ textAlign:"center",padding:"20px 0",color:"var(--text-muted)",fontSize:12 }}>Loading...</div>}
+            {!betsLoading && roundBets.length === 0 && <div style={{ textAlign:"center",padding:"20px 0",color:"var(--text-muted)",fontSize:12 }}>No participants yet</div>}
             {!betsLoading && roundBets.map((bet, i) => (
               <div key={bet.id} className="lb-row">
-                <span className={`lb-rank ${i < 3 ? `rank-${i + 1}` : "rank-n"}`}>
-                  {i < 3 ? RANK_ICONS[i] : `#${i + 1}`}
-                </span>
-                <div className="lb-avatar">
-                  {bet.user?.name ? bet.user.name.charAt(0).toUpperCase() : "?"}
-                </div>
+                <span className={`lb-rank ${i < 3 ? `rank-${i + 1}` : "rank-n"}`}>{i < 3 ? RANK_ICONS[i] : `#${i + 1}`}</span>
+                <div className="lb-avatar">{bet.user?.name ? bet.user.name.charAt(0).toUpperCase() : "?"}</div>
                 <div className="lb-info">
                   <div className="lb-name">{bet.user?.name || "Anonymous"}</div>
                   <div className="lb-streak">
@@ -785,15 +893,12 @@ handleRoundBets(currentRoundId);
                     {bet.question_4_ans === 0 ? "RISE" : "FALL"}
                   </div>
                 </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ fontFamily: "var(--font-m)", fontSize: 12, color: "var(--gold)" }}>
-                    ${parseFloat(bet.amount).toFixed(2)}
-                  </div>
+                <div style={{ textAlign:"right" }}>
+                  <div style={{ fontFamily:"var(--font-m)",fontSize:12,color:"var(--gold)" }}>${parseFloat(bet.amount).toFixed(2)}</div>
                 </div>
               </div>
             ))}
           </div>
-
 
           <div className="warning-row">
             <span className="warning-icon">⚠</span>

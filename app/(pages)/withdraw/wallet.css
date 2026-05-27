@@ -7,7 +7,12 @@
 
 /* ── ROOT ── */
 .wlt-root {
-  padding: 4px 0 0;
+  padding: 4px 0 env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
 }
 
 /* ══════════════════════════
@@ -81,6 +86,11 @@
   font-family: 'Orbitron', monospace;
   font-size: 11px; color: rgba(160,200,255,0.5);
   letter-spacing: 2px; margin-top: 4px;
+}
+
+@media (max-width: 360px) {
+  .wlt-bal-num { font-size: 32px; }
+  .wlt-tether  { font-size: 18px; }
 }
 
 /* Mini stats */
@@ -327,8 +337,12 @@
    NETWORKS ROW
    ══════════════════════════ */
 .wlt-networks-row {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+  display: grid; grid-template-columns: 1fr; gap: 10px;
   margin-bottom: 12px;
+}
+
+@media (max-width: 340px) {
+ .wlt-networks-row { grid-template-columns: 1fr; }
 }
 .wlt-network-card {
   position: relative;
@@ -517,10 +531,21 @@
 
 /* ── Toast ── */
 .wlt-toast {
-  position: fixed; bottom: 90px; left: 50%; transform: translateX(-50%);
-  padding: 12px 20px; border-radius: 14px;
-  font-family: 'Orbitron', monospace; font-size: 10px; font-weight: 700;
-  letter-spacing: 1px; z-index: 999; white-space: nowrap;
+  position: fixed;
+  top: calc(90px + env(safe-area-inset-bottom, 0px));
+  left: 16px;
+  right: 16px;
+  width: auto;
+  max-width: 420px;
+  margin: 0 auto;
+  padding: 12px 20px;
+  border-radius: 14px;
+  font-family: 'Orbitron', monospace;
+  font-size: 10px; font-weight: 700;
+  letter-spacing: 1px; z-index: 999;
+  white-space: normal;
+  text-align: center;
+  word-break: break-word;
   animation: wltToastIn 0.3s ease;
   box-shadow: 0 8px 30px rgba(0,0,0,0.6);
 }
@@ -531,8 +556,8 @@
   background: rgba(255,77,109,0.15); border: 1px solid rgba(255,77,109,0.4); color: #FF4D6D;
 }
 @keyframes wltToastIn {
-  from { opacity: 0; transform: translateX(-50%) translateY(10px); }
-  to   { opacity: 1; transform: translateX(-50%) translateY(0); }
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
 /* ── Error box ── */
@@ -550,3 +575,36 @@
 .wlt-gold  { color: #FFD700; }
 .wlt-red   { color: #FF4D6D; }
 .wlt-cyan  { color: #00D4FF; }
+
+
+/* ── Icon helpers (emoji replace) ── */
+.wlt-ms-icon-svg {
+  display: block;
+  flex-shrink: 0;
+}
+.wlt-ms-icon-svg.c-green { color: #00FFB2; }
+.wlt-ms-icon-svg.c-red   { color: #FF4D6D; }
+.wlt-ms-icon-svg.c-gold  { color: #FFD700; }
+
+.wlt-notice-icon-svg { color: rgba(255,215,0,0.7); }
+
+/* Toast flex row */
+.wlt-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Form warn flex row */
+.wlt-form-warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+/* Empty state icon box centers SVG */
+.wlt-tx-empty-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}

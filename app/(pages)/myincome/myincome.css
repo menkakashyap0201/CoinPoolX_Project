@@ -1,5 +1,5 @@
-@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&family=Share+Tech+Mono&display=swap');
 
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&family=Hanken+Grotesk:ital,wght@0,100..900;1,100..900&display=swap');
 /* ══════════════════════════════════════════
    COINPOOL X — MY INCOME PAGE
    ══════════════════════════════════════════ */
@@ -19,9 +19,9 @@
   --text-soft:   rgba(200,225,255,0.75);
   --border:      rgba(74,144,217,0.15);
   --border-gold: rgba(255,215,0,0.25);
-  --font-d: 'Orbitron', monospace;
-  --font-b: 'Rajdhani', sans-serif;
-  --font-m: 'Share Tech Mono', monospace;
+  --font-d:  monospace;
+  --font-b:  sans-serif;
+  --font-m:  monospace;
   --shadow-gold: 0 0 40px rgba(255,215,0,0.25), 0 0 80px rgba(255,140,0,0.1);
 }
 

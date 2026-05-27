@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { ConnectButton } from '@rainbow-me/rainbowkit';
 import {
   useAccount,
@@ -17,8 +17,47 @@ import {
 } from '../components/config';
 import './deposit.css';
 
+// ── Toast helper ──────────────────────────────────────────────
+function useToast() {
+  const [toasts, setToasts] = useState([]);
+
+  const addToast = useCallback((message, type = 'error') => {
+    const id = Date.now();
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4000);
+  }, []);
+
+  const removeToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
+
+  return { toasts, addToast, removeToast };
+}
+
+// ── Toast UI component ────────────────────────────────────────
+function ToastContainer({ toasts, onRemove }) {
+  if (!toasts.length) return null;
+  return (
+    <div className="toast-container">
+      {toasts.map((t) => (
+        <div key={t.id} className={`toast toast-${t.type}`}>
+          <span className="toast-icon">
+            {t.type === 'error' ? '⚠' : t.type === 'success' ? '✓' : 'ℹ'}
+          </span>
+          <span className="toast-msg">{t.message}</span>
+          <button className="toast-close" onClick={() => onRemove(t.id)}>✕</button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ── Main Page ─────────────────────────────────────────────────
 export default function Home() {
   const { isConnected } = useAccount();
+  const { toasts, addToast, removeToast } = useToast();
 
   // ---- Token decimals ----
   const { data: decimalsRaw } = useReadContract({
@@ -31,7 +70,7 @@ export default function Home() {
   // ---- State ----
   const [amount, setAmount] = useState('');
   const [userId, setUserId] = useState('');
-  const [step, setStep] = useState('idle'); // 'idle' | 'approving' | 'depositing' | 'done'
+  const [step, setStep] = useState('idle'); // 'idle' | 'approving' | 'investing' | 'done'
 
   // ---- Fetch userId from profile API ----
   useEffect(() => {
@@ -86,7 +125,7 @@ export default function Home() {
           args: [BigInt(userId), amountWei],
         });
       } catch (e) {
-        alert('Invest error: ' + (e.shortMessage || e.message));
+        addToast('Deposit failed: ' + (e.shortMessage || e.message), 'error');
         setStep('idle');
       }
     }
@@ -101,9 +140,18 @@ export default function Home() {
 
   // ---- Main handler ----
   function handleApproveAndInvest() {
-    if (!isConnected) return alert('Connect wallet');
-    if (!amount) return alert('Amount enter karo');
-    if (!userId) return alert('User ID load nahi hua, thoda wait karo');
+    if (!isConnected) {
+      addToast('Please connect your wallet to continue.', 'error');
+      return;
+    }
+    if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
+      addToast('Please enter a valid deposit amount.', 'error');
+      return;
+    }
+    if (!userId) {
+      addToast('User profile is still loading. Please wait a moment and try again.', 'info');
+      return;
+    }
 
     resetApprove();
     resetInvest();
@@ -118,7 +166,7 @@ export default function Home() {
         args: [CONTRACT_ADDRESS, amountWei],
       });
     } catch (e) {
-      alert('Approve error: ' + (e.shortMessage || e.message));
+      addToast('Approval failed: ' + (e.shortMessage || e.message), 'error');
       setStep('idle');
     }
   }
@@ -128,25 +176,28 @@ export default function Home() {
     approvePending || approveConfirming || investPending || investConfirming;
 
   let btnLabel = 'Approve & Deposit';
-  if (approvePending) btnLabel = 'Confirm Approve in wallet...';
-  else if (approveConfirming) btnLabel = 'Approving...';
-  else if (investPending) btnLabel = 'Confirm Deposit in wallet...';
-  else if (investConfirming) btnLabel = 'Depositing...';
+  if (approvePending) btnLabel = 'Confirm Approval in Wallet…';
+  else if (approveConfirming) btnLabel = 'Approving…';
+  else if (investPending) btnLabel = 'Confirm Deposit in Wallet…';
+  else if (investConfirming) btnLabel = 'Depositing…';
   else if (step === 'done') btnLabel = 'Done ✓';
 
   const anyError = approveError || investError;
 
   return (
-     <div className="wrap">
-      {/* ---- Top bar: Title (left) + Connect (right) ---- */}
+    <div className="wrap">
+      {/* ── Toast notifications ── */}
+      <ToastContainer toasts={toasts} onRemove={removeToast} />
+
+      {/* ── Top bar ── */}
       <div className="top-bar">
-        <h1 className="page-title">Deposit  dApp</h1>
+        <h1 className="page-title">Deposit</h1>
         <div className="connect-row">
           <ConnectButton />
         </div>
       </div>
 
-      {/* ---- Single Card ---- */}
+      {/* ── Single Card ── */}
       <div className="card">
         <h2>
           <span className="num">1</span> Approve &amp; Deposit
@@ -161,19 +212,35 @@ export default function Home() {
               setAmount(e.target.value);
               setStep('idle');
             }}
-            placeholder="amount (e.g. 100)"
+            placeholder="Enter amount (e.g. 100)"
             disabled={isProcessing}
           />
         </div>
 
         {/* Progress indicator */}
-       {step !== 'idle' && (
+        {step !== 'idle' && (
           <div className="step-progress">
-            <span className={`step-badge ${approveDone || step === 'investing' || step === 'done' ? 'step-done' : step === 'approving' ? 'step-active' : ''}`}>
+            <span
+              className={`step-badge ${
+                approveDone || step === 'investing' || step === 'done'
+                  ? 'step-done'
+                  : step === 'approving'
+                  ? 'step-active'
+                  : ''
+              }`}
+            >
               {approveDone || step === 'investing' || step === 'done' ? '✓' : '1'} Approve
             </span>
             <span className="step-arrow">→</span>
-            <span className={`step-badge ${step === 'done' ? 'step-done' : step === 'investing' ? 'step-active' : ''}`}>
+            <span
+              className={`step-badge ${
+                step === 'done'
+                  ? 'step-done'
+                  : step === 'investing'
+                  ? 'step-active'
+                  : ''
+              }`}
+            >
               {step === 'done' ? '✓' : '2'} Deposit
             </span>
           </div>
@@ -197,10 +264,10 @@ export default function Home() {
 
         {/* Success */}
         {step === 'done' && (
-          <p className="msg ok">✓ Approve &amp; Deposit successful!</p>
+          <p className="msg ok">✓ Approval &amp; Deposit Successful!</p>
         )}
 
-        {/* Errors */}
+        {/* Contract errors */}
         {anyError && (
           <p className="msg err">
             {(approveError || investError)?.shortMessage ||
@@ -226,7 +293,6 @@ export default function Home() {
       </div>
 
       <p className="foot">
-        {/* Token decimals: <span>{decimals}</span> &nbsp;|&nbsp; Network:{' '} */}
         <span>BSC Testnet</span>
       </p>
     </div>

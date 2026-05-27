@@ -1,3 +1,5 @@
+@import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Rajdhani:wght@400;500;600;700&display=swap');
+
 :root {
   --lb-gold:       #FFD700;
   --lb-text-muted: rgba(160, 200, 255, 0.5);
@@ -5,6 +7,7 @@
   --lb-font-d:     'Orbitron', monospace;
 }
 
+/* ── NAV CONTAINER ── */
 .lb-bottom-nav {
   display: flex;
   align-items: center;
@@ -20,6 +23,7 @@
   flex-shrink: 0;
 }
 
+/* ── NAV ITEM ── */
 .lb-nav-item {
   display: flex;
   flex-direction: column;
@@ -31,30 +35,55 @@
   padding: 6px 10px;
   border-radius: 12px;
   position: relative;
-  transition: all 0.2s;
-  text-decoration: none;  /* Link tag ke liye */
+  transition: all 0.2s ease;
+  text-decoration: none;
 }
 
 .lb-nav-item:hover {
   background: rgba(255, 255, 255, 0.04);
 }
 
+/* ── ACTIVE STATE — full gold theme ── */
 .lb-nav-active {
   background: rgba(255, 215, 0, 0.08) !important;
 }
 
+/* Label — muted by default, gold when active */
 .lb-nav-label {
   font-family: var(--lb-font-b);
   font-size: 10px;
   color: var(--lb-text-muted);
   font-weight: 600;
   letter-spacing: 0.3px;
+  transition: color 0.2s ease;
 }
 
 .lb-nav-active .lb-nav-label {
   color: var(--lb-gold);
+  text-shadow: 0 0 8px rgba(255, 215, 0, 0.5);
+  font-weight: 700;
 }
 
+/* Glow ring behind icon when active */
+.lb-nav-glow {
+  position: absolute;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 215, 0, 0.18) 0%, transparent 70%);
+  pointer-events: none;
+  animation: lbGlowPulse 2s ease-in-out infinite;
+}
+
+@keyframes lbGlowPulse {
+  0%, 100% { opacity: 0.7; transform: translateX(-50%) scale(1);   }
+  50%       { opacity: 1;   transform: translateX(-50%) scale(1.2); }
+}
+
+/* Dot indicator at bottom of active item */
 .lb-nav-dot {
   position: absolute;
   bottom: -2px;
@@ -64,5 +93,11 @@
   height: 4px;
   background: var(--lb-gold);
   border-radius: 50%;
-  box-shadow: 0 0 8px var(--lb-gold);
+  box-shadow: 0 0 8px var(--lb-gold), 0 0 14px rgba(255, 215, 0, 0.4);
+  animation: lbDotPulse 2s ease-in-out infinite;
+}
+
+@keyframes lbDotPulse {
+  0%, 100% { transform: translateX(-50%) scale(1);   opacity: 1;   }
+  50%       { transform: translateX(-50%) scale(1.5); opacity: 0.7; }
 }
