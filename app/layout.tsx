@@ -63,7 +63,11 @@ export default function RootLayout({
       className={`${orbitron.variable} ${rajdhani.variable} h-full`}
       suppressHydrationWarning
     >
-      <body className="min-h-full flex flex-col antialiased">
+      <body  style={{
+            backgroundColor: "#000",
+            color: "#fff",
+            minHeight: "100vh",
+          }}>
         {children}
       </body>
     </html>
