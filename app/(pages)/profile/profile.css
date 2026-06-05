@@ -29,7 +29,7 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
-   LAYOUT — profile-page is inside .main which already scrolls
+   LAYOUT
    ═══════════════════════════════════════════════════════════ */
 
 .profile-page {
@@ -37,7 +37,7 @@
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding-bottom: 90px; /* room for bottom nav */
+  padding-bottom: 90px;
 }
 
 /* Loading / Error states */
@@ -110,7 +110,7 @@
   border-bottom: 1px solid var(--profile-border);
   margin-bottom: 4px;
   border-radius: 20px;
-   border: 1px solid rgba(74,144,217,0.18);
+  border: 1px solid rgba(74,144,217,0.18);
 }
 
 .profile-hero-bg {
@@ -250,6 +250,7 @@
   padding: 12px 8px;
   width: 100%;
   backdrop-filter: blur(8px);
+  margin-bottom: 14px;
 }
 
 .profile-pqs-item {
@@ -276,6 +277,135 @@
   width: 1px; height: 28px;
   background: linear-gradient(180deg, transparent, var(--profile-border), transparent);
   flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   LOGOUT BUTTON
+   ═══════════════════════════════════════════════════════════ */
+.profile-logout-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  padding: 11px 16px;
+  background: rgba(255, 77, 109, 0.08);
+  border: 1px solid rgba(255, 77, 109, 0.25);
+  border-radius: 12px;
+  font-family: var(--font-d);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  color: var(--profile-red);
+  cursor: pointer;
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.profile-logout-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255,77,109,0.0), rgba(255,77,109,0.12));
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.profile-logout-btn:hover {
+  background: rgba(255, 77, 109, 0.14);
+  border-color: rgba(255, 77, 109, 0.5);
+  color: #ff6b85;
+  box-shadow: 0 0 20px rgba(255, 77, 109, 0.2), inset 0 0 20px rgba(255, 77, 109, 0.05);
+  transform: translateY(-1px);
+}
+
+.profile-logout-btn:hover::before {
+  opacity: 1;
+}
+
+.profile-logout-btn:active {
+  transform: translateY(0px) scale(0.98);
+}
+
+.profile-logout-btn svg {
+  font-size: 15px;
+}
+
+/* ═══════════════════════════════════════════════════════════
+   LOGOUT CONFIRM MODAL
+   ═══════════════════════════════════════════════════════════ */
+.profile-logout-modal {
+  max-width: 320px !important;
+}
+
+.profile-logout-modal-inner {
+  padding: 28px 24px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.profile-logout-icon-wrap {
+  width: 56px; height: 56px;
+  border-radius: 50%;
+  background: rgba(255, 77, 109, 0.1);
+  border: 2px solid rgba(255, 77, 109, 0.25);
+  display: flex; align-items: center; justify-content: center;
+  color: var(--profile-red);
+  font-size: 22px;
+  box-shadow: 0 0 24px rgba(255, 77, 109, 0.2);
+  animation: profileRingPulse 2.5s ease-in-out infinite;
+}
+
+.profile-logout-title {
+  font-family: var(--font-d);
+  font-size: 16px; font-weight: 900;
+  color: var(--profile-text);
+  letter-spacing: 2px;
+  margin: 0;
+}
+
+.profile-logout-desc {
+  font-family: var(--font-b);
+  font-size: 13px; font-weight: 500;
+  color: var(--profile-muted);
+  line-height: 1.5;
+  margin: 0;
+}
+
+.profile-logout-actions {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  margin-top: 4px;
+}
+
+.profile-logout-confirm-btn {
+  flex: 2;
+  display: flex; align-items: center; justify-content: center; gap: 7px;
+  background: linear-gradient(135deg, var(--profile-red), #C0392B);
+  border: none;
+  border-radius: 12px;
+  padding: 11px;
+  font-family: var(--font-d);
+  font-size: 9px; font-weight: 800;
+  color: #fff;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: all 0.2s;
+  box-shadow: 0 0 20px rgba(255, 77, 109, 0.3);
+}
+
+.profile-logout-confirm-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 32px rgba(255, 77, 109, 0.5);
+}
+
+.profile-logout-confirm-btn:active {
+  transform: translateY(0);
 }
 
 /* ═══════════════════════════════════════════════════════════
@@ -323,7 +453,7 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
-   SECTION LABEL (matches home page style)
+   SECTION LABEL
    ═══════════════════════════════════════════════════════════ */
 .profile-section-label {
   display: flex;
@@ -482,8 +612,6 @@
 /* ═══════════════════════════════════════════════════════════
    FINANCIAL TAB
    ═══════════════════════════════════════════════════════════ */
-
-/* Big balance hero */
 .profile-balance-hero-card {
   margin: 0 10px 10px;
   background: linear-gradient(135deg, rgba(255,215,0,0.06) 0%, rgba(0,212,255,0.04) 100%);
@@ -747,8 +875,6 @@
 /* ═══════════════════════════════════════════════════════════
    BET STATS TAB
    ═══════════════════════════════════════════════════════════ */
-
-/* Win-rate circle */
 .profile-winrate-hero {
   display: flex; justify-content: center;
   padding: 10px 0 6px;
@@ -786,7 +912,7 @@
   letter-spacing: 2px;
 }
 
-/* Bet stats grid (3 cols, last item full-width if odd) */
+/* Bet stats grid */
 .profile-bet-stat-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

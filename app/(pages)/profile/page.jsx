@@ -7,6 +7,7 @@ import {
   FiRefreshCw, FiUsers, FiTrendingUp, FiDollarSign,
   FiCreditCard, FiTarget, FiAward, FiActivity,
   FiEdit2, FiLock, FiEye, FiEyeOff, FiSave, FiX,
+  FiLogOut,
 } from "react-icons/fi";
 import {
   FaUserFriends, FaTrophy, FaWallet,
@@ -26,7 +27,7 @@ const formatDate = (iso) => {
 const getInitials = (name) =>
   name ? name.split(" ").map((w) => w[0]).join("").toUpperCase().slice(0, 2) : "??";
 
-/* Tabs — Settings removed */
+/* Tabs */
 const TABS = [
   { id: "overview",  label: "OVERVIEW",  icon: <FiActivity /> },
   { id: "financial", label: "FINANCE",   icon: <FaWallet /> },
@@ -57,6 +58,9 @@ export default function ProfilePage() {
   const [error,     setError]     = useState(null);
   const [activeTab, setActiveTab] = useState("overview");
   const [copied,    setCopied]    = useState(false);
+
+  /* ── Logout confirm state ── */
+  const [logoutConfirm, setLogoutConfirm] = useState(false);
 
   /* ── Edit Name modal ── */
   const [editName,      setEditName]      = useState("");
@@ -110,6 +114,20 @@ export default function ProfilePage() {
     }
   };
   useEffect(() => { handleProfile(); }, []);
+
+  /* ══ LOGOUT ══ */
+  const handleLogout = () => {
+    setLogoutConfirm(true);
+  };
+
+  const confirmLogout = () => {
+    [TOKEN_KEY, TOKEN_TYPE_KEY, USER_KEY].forEach((k) => localStorage.removeItem(k));
+    router.push("/login");
+  };
+
+  const cancelLogout = () => {
+    setLogoutConfirm(false);
+  };
 
   /* ══ UPDATE NAME ══ */
   const handleUpdateProfile = async () => {
@@ -241,9 +259,7 @@ export default function ProfilePage() {
   const winRate = bs.total_bets > 0 ? Math.round((bs.won_bets / bs.total_bets) * 100) : 0;
 
   return (
-
     <div className="main profile-page">
-      
 
       {/* ─── HERO ─── */}
       <div className="profile-hero">
@@ -297,6 +313,11 @@ export default function ProfilePage() {
             <span className="profile-pqs-lbl">Referrals</span>
           </div>
         </div>
+
+        {/* Logout Button */}
+        <button className="profile-logout-btn" onClick={handleLogout}>
+          <FiLogOut /> LOGOUT
+        </button>
       </div>
 
       {/* ─── TABS ─── */}
@@ -323,7 +344,7 @@ export default function ProfilePage() {
           </div>
 
           <div className="profile-info-card">
-            {/* Name row with edit + lock buttons */}
+            {/* Name row */}
             <div className="profile-info-row">
               <span className="profile-info-icon"><FiUser /></span>
               <div className="profile-info-content">
@@ -605,7 +626,6 @@ export default function ProfilePage() {
             {pwToast.msg && <Toast msg={pwToast.msg} type={pwToast.type} />}
 
             <div className="profile-modal-body">
-              {/* Current Password */}
               <div>
                 <label className="profile-modal-field-label">CURRENT PASSWORD</label>
                 <div className="profile-modal-input-wrap">
@@ -627,7 +647,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* New Password */}
               <div>
                 <label className="profile-modal-field-label">NEW PASSWORD</label>
                 <div className="profile-modal-input-wrap">
@@ -649,7 +668,6 @@ export default function ProfilePage() {
                 </div>
               </div>
 
-              {/* Confirm Password */}
               <div>
                 <label className="profile-modal-field-label">CONFIRM NEW PASSWORD</label>
                 <div className="profile-modal-input-wrap">
@@ -686,6 +704,29 @@ export default function ProfilePage() {
                   ? <><div className="profile-btn-spinner" />Updating...</>
                   : <><FiLock />Change Password</>}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ══ LOGOUT CONFIRM MODAL ══ */}
+      {logoutConfirm && (
+        <div className="profile-modal-backdrop" onClick={cancelLogout}>
+          <div className="profile-modal profile-logout-modal" onClick={(e) => e.stopPropagation()}>
+            <div className="profile-logout-modal-inner">
+              <div className="profile-logout-icon-wrap">
+                <FiLogOut />
+              </div>
+              <h3 className="profile-logout-title">LOGOUT?</h3>
+              <p className="profile-logout-desc">Are you sure you want to log out of your account?</p>
+              <div className="profile-logout-actions">
+                <button className="profile-modal-cancel-btn" onClick={cancelLogout}>
+                  Cancel
+                </button>
+                <button className="profile-logout-confirm-btn" onClick={confirmLogout}>
+                  <FiLogOut /> Yes, Logout
+                </button>
+              </div>
             </div>
           </div>
         </div>

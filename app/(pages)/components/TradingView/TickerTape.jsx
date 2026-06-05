@@ -67,7 +67,7 @@ function TickerTape() {
         .ticker-track { display:flex; width:max-content; animation:tickerMove 28s linear infinite; }
         .ticker-item { display:flex; align-items:center; gap:10px; margin-right:34px; padding:0 12px; white-space:nowrap; }
         .ticker-symbol { color:white; font-weight:700; font-size:13px; }
-        .ticker-price  { color:#FFD700; font-weight:800; font-size:13px; }
+        .ticker-price  { color:#FFD700; font-weight:500; font-size:10px; }
         .ticker-up     { color:#00FFB2; font-weight:700; font-size:12px; }
         .ticker-down   { color:#FF4D6D; font-weight:700; font-size:12px; }
         @keyframes tickerMove { from{transform:translateX(0)} to{transform:translateX(-50%)} }
