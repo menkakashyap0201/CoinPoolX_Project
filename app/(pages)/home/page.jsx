@@ -54,7 +54,7 @@ function ToastContainer({ toasts, onRemove }) {
 
 const WINNER_ICONS = ["🏆", "🥈", "🎯", "⭐", "🔥", "💎"];
 const RANK_ICONS = ["🥇", "🥈", "🥉"];
-const POLL_INTERVAL = 5000; // Poll every 5s so we catch round start quickly
+const POLL_INTERVAL = 5000;
 
 export default function Home() {
   const { toasts, addToast, removeToast } = useToast();
@@ -84,7 +84,6 @@ export default function Home() {
   const [betLoading, setBetLoading] = useState(false);
   const [betPlaced, setBetPlaced] = useState(false);
 
-  // ── Upcoming round state ─────────────────────────────────────
   const [isUpcoming, setIsUpcoming] = useState(false);
   const [upcomingRoundId, setUpcomingRoundId] = useState(null);
   const [upcomingStartsIn, setUpcomingStartsIn] = useState(0);
@@ -92,14 +91,9 @@ export default function Home() {
   const [popupDismissed, setPopupDismissed] = useState(false);
   const [popupDismissing, setPopupDismissing] = useState(false);
 
-  // ── Winning number (BTC price captured at round end_time) ────
-  const [winningNumber, setWinningNumber] = useState(null);
-  const [showWinningNumber, setShowWinningNumber] = useState(false);
-  
   const [checkResultLoading, setCheckResultLoading] = useState(false);
   const [dashboardData, setDashboardData] = useState(null);
 
-  // Real winners state — fetched from API
   const [winners, setWinners] = useState([]);
 
   const timerRef = useRef(null);
@@ -109,16 +103,13 @@ export default function Home() {
   const timerRowRef = useRef(null);
   const timeLeftRef = useRef(0);
   const currentRoundIdRef = useRef(null);
-  const liveBtcPriceRef = useRef(103284.0); // Always holds latest BTC price for capture
-  const endTimeCapturedRef = useRef(null); // Tracks which round end_time we already captured
+  const liveBtcPriceRef = useRef(103284.0);
 
-  // Keep liveBtcPriceRef in sync
   const handlePriceUpdate = useCallback((p) => {
     setLiveBtcPrice(p);
     liveBtcPriceRef.current = p;
   }, []);
 
-  // ── Fetch BTC price from Binance API ─────────────────────────
   const fetchBinancePrice = useCallback(async () => {
     try {
       const res = await fetch(
@@ -133,39 +124,6 @@ export default function Home() {
     }
   }, [handlePriceUpdate]);
 
-  // ── Capture BTC price at end_time ────────────────────────────
-  // Schedule a setTimeout to fire exactly at end_time and capture live price
-  const endTimerRef = useRef(null);
-  const scheduleEndTimeCapture = useCallback((endTimeStr, roundId) => {
-    if (!endTimeStr || !roundId) return;
-    const key = `${roundId}_${endTimeStr}`;
-    if (endTimeCapturedRef.current === key) return; // already scheduled
-
-    endTimeCapturedRef.current = key;
-
-    const endMs = new Date(endTimeStr).getTime();
-    const nowMs = Date.now();
-    const delay = endMs - nowMs;
-
-    if (endTimerRef.current) clearTimeout(endTimerRef.current);
-
-    if (delay > 0) {
-      endTimerRef.current = setTimeout(() => {
-        const captured = liveBtcPriceRef.current;
-        setWinningNumber(captured);
-        setShowWinningNumber(true);
-        // Hide after 30s
-        setTimeout(() => setShowWinningNumber(false), 30000);
-      }, delay);
-    } else if (delay > -10000) {
-      // end_time just passed (within 10s), capture immediately
-      setWinningNumber(liveBtcPriceRef.current);
-      setShowWinningNumber(true);
-      setTimeout(() => setShowWinningNumber(false), 30000);
-    }
-  }, []);
-
-  // ── Fetch Winners from round-bets API ───────────────────────
   const fetchWinners = useCallback(async (roundId) => {
     if (!roundId) return;
     try {
@@ -190,7 +148,6 @@ export default function Home() {
     }
   }, []);
 
-  // ── Round Bets ──────────────────────────────────────────────
   const handleRoundBets = useCallback(async (roundId) => {
     if (!roundId) return;
     setBetsLoading(true);
@@ -220,7 +177,6 @@ export default function Home() {
     }
   }, []);
 
-  // ── 1. My Bets ─────────────────────────────────────────────────
   const handleMyBets = useCallback(async () => {
     try {
       const res = await fetch(`${BASE}/my-bets`, {
@@ -237,31 +193,26 @@ export default function Home() {
     }
   }, []);
 
- // ── 2. Dashboard ─────────────────────────────────────────────────
-    const fetchDashboard = useCallback(async () => {
-  try {
-    const res = await fetch(`${BASE}/dashboard`, {
-      headers: { Accept: "application/json", Authorization: getToken() },
-    });
-    if (!res.ok) return;
-    const json = await res.json();
-    if (json.success) setDashboardData(json.data);
-  } catch (err) {
-    console.error("Dashboard fetch error:", err);
-  }
-}, []);
+  const fetchDashboard = useCallback(async () => {
+    try {
+      const res = await fetch(`${BASE}/dashboard`, {
+        headers: { Accept: "application/json", Authorization: getToken() },
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (json.success) setDashboardData(json.data);
+    } catch (err) {
+      console.error("Dashboard fetch error:", err);
+    }
+  }, []);
 
-  // ──3.  Start / Reset Timer ──────────────────────────────────────
   const startTimer = useCallback((secs) => {
     if (timerRef.current) clearInterval(timerRef.current);
 
     timeLeftRef.current = secs;
 
     if (minsRef.current)
-      minsRef.current.textContent = String(Math.floor(secs / 60)).padStart(
-        2,
-        "0",
-      );
+      minsRef.current.textContent = String(Math.floor(secs / 60)).padStart(2, "0");
     if (secsRef.current)
       secsRef.current.textContent = String(secs % 60).padStart(2, "0");
 
@@ -274,7 +225,6 @@ export default function Home() {
     setTimerStarted(true);
   }, []);
 
-  // ──4.  Upcoming countdown timer ─────────────────────────────────
   const startUpcomingTimer = useCallback((secs) => {
     if (upcomingTimerRef.current) clearInterval(upcomingTimerRef.current);
     let left = Math.max(0, Math.floor(secs));
@@ -286,16 +236,13 @@ export default function Home() {
       setUpcomingStartsIn(left);
       if (left <= 0) {
         clearInterval(upcomingTimerRef.current);
-        // Immediately poll for active round
         handleCurrentRoundRef.current?.();
       }
     }, 1000);
   }, []);
 
-  // We'll store handleCurrentRound in a ref so startUpcomingTimer can call it
   const handleCurrentRoundRef = useRef(null);
 
-  // ──5. Fetch Current Round ──────────────────────────────────────
   const handleCurrentRound = useCallback(async () => {
     try {
       const res = await fetch(`${BASE}/current-round`, {
@@ -304,16 +251,14 @@ export default function Home() {
       if (!res.ok) return;
       const json = await res.json();
 
-      // ── Case 1: No active round → show upcoming ──────────────
       if (!json.status && json.upcoming) {
-        setPopupDismissed(false); // show popup fresh for each upcoming round
+        setPopupDismissed(false);
         const upcoming = json.upcoming;
         setIsUpcoming(true);
         setUpcomingRoundId(upcoming.id);
-        setCurrentRoundId(upcoming.id); // Show the round number
+        setCurrentRoundId(upcoming.id);
         startUpcomingTimer(upcoming.starts_in_seconds || 0);
 
-        // Stop active round timer
         if (timerRef.current) clearInterval(timerRef.current);
         setTimerStarted(false);
         setRoundClosed(false);
@@ -322,7 +267,6 @@ export default function Home() {
         return;
       }
 
-      // ── Case 2: Active round ─────────────────────────────────
       if (json.status && json.data) {
         setIsUpcoming(false);
         if (upcomingTimerRef.current) clearInterval(upcomingTimerRef.current);
@@ -353,18 +297,12 @@ export default function Home() {
         const secs = Math.max(0, Math.floor(json.data.remaining_seconds || 0));
         if (json.data.end_time) {
           setRoundEndTime(json.data.end_time);
-          // Schedule BTC price capture at exact end_time
-          scheduleEndTimeCapture(json.data.end_time, newRoundId);
         }
 
         if (isNewRound) {
-          // New round started — reset winning number display
-          setShowWinningNumber(false);
-          setWinningNumber(null);
           startTimer(secs);
           handleRoundBets(newRoundId);
           fetchWinners(newRoundId);
-          // Reset bet state for new round
           setExactNum(null);
           setBigSmall(null);
           setOddEven(null);
@@ -380,15 +318,8 @@ export default function Home() {
     } catch (err) {
       console.error("Fetch error:", err);
     }
-  }, [
-    handleRoundBets,
-    fetchWinners,
-    startTimer,
-    startUpcomingTimer,
-    scheduleEndTimeCapture,
-  ]);
+  }, [handleRoundBets, fetchWinners, startTimer, startUpcomingTimer]);
 
-  // ──6. Dismiss Popup ─────────────────────────────────────────────
   const handleDismissPopup = useCallback(() => {
     setPopupDismissing(true);
     setTimeout(() => {
@@ -397,40 +328,35 @@ export default function Home() {
     }, 300);
   }, []);
 
-  // Keep ref in sync
   useEffect(() => {
     handleCurrentRoundRef.current = handleCurrentRound;
   }, [handleCurrentRound]);
 
-  // ── Initial load + Polling ───────────────────────────────────
   useEffect(() => {
-  handleCurrentRound();
-  handleMyBets();
-  fetchBinancePrice();
-  fetchDashboard(); // ← add this
-
-  const pollInterval = setInterval(() => {
     handleCurrentRound();
     handleMyBets();
-    fetchDashboard(); // ← add this
-  }, POLL_INTERVAL);
+    fetchBinancePrice();
+    fetchDashboard();
 
-  const priceInterval = setInterval(fetchBinancePrice, 5000);
+    const pollInterval = setInterval(() => {
+      handleCurrentRound();
+      handleMyBets();
+      fetchDashboard();
+    }, POLL_INTERVAL);
 
-  return () => {
-    clearInterval(pollInterval);
-    clearInterval(priceInterval);
-    if (upcomingTimerRef.current) clearInterval(upcomingTimerRef.current);
-    if (endTimerRef.current) clearTimeout(endTimerRef.current);
-  };
-}, [handleCurrentRound, handleMyBets, fetchBinancePrice, fetchDashboard]);
+    const priceInterval = setInterval(fetchBinancePrice, 5000);
 
-  // ── Fetch winners whenever currentRoundId changes ───────────
+    return () => {
+      clearInterval(pollInterval);
+      clearInterval(priceInterval);
+      if (upcomingTimerRef.current) clearInterval(upcomingTimerRef.current);
+    };
+  }, [handleCurrentRound, handleMyBets, fetchBinancePrice, fetchDashboard]);
+
   useEffect(() => {
     if (currentRoundId) fetchWinners(currentRoundId);
   }, [currentRoundId, fetchWinners]);
 
-  // ── Timer tick ───────────────────────────────────────────────
   useEffect(() => {
     if (!timerStarted) return;
 
@@ -463,7 +389,6 @@ export default function Home() {
     return () => clearInterval(timerRef.current);
   }, [timerStarted]);
 
-  // ── Round closed → auto fetch new round after 5s ────────────
   useEffect(() => {
     if (!roundClosed) return;
 
@@ -475,13 +400,7 @@ export default function Home() {
     }, 5000);
 
     return () => clearTimeout(t);
-  }, [
-    roundClosed,
-    currentRoundId,
-    fetchWinners,
-    handleCurrentRound,
-    handleMyBets,
-  ]);
+  }, [roundClosed, currentRoundId, fetchWinners, handleCurrentRound, handleMyBets]);
 
   const allSelected = exactNum !== null && bigSmall && oddEven && riseFall;
   const amountLoaded = baseAmount !== null && amount !== null;
@@ -493,14 +412,12 @@ export default function Home() {
     betPlaced ||
     isUpcoming;
 
-  // ── Format BTC price ─────────────────────────────────────────
   const formatBtcPrice = (price) =>
     Number(price).toLocaleString("en-US", {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     });
 
-  // ── Place Bet ────────────────────────────────────────────────
   const handlePlaceBet = useCallback(async () => {
     if (!allSelected || !currentRoundId || amount === null) return;
 
@@ -566,7 +483,6 @@ export default function Home() {
     handleRoundBets,
   ]);
 
-  // ── Winners display list (fallback to placeholder if empty) ──
   const winnersDisplay =
     winners.length > 0
       ? [...winners, ...winners]
@@ -579,52 +495,42 @@ export default function Home() {
           { name: "Win big rewards", amt: "", icon: "💎" },
         ];
 
-  // ── Upcoming timer display ───────────────────────────────────
-  const upcomingMins = String(Math.floor(upcomingStartsIn / 60)).padStart(
-    2,
-    "0",
-  );
+  const upcomingMins = String(Math.floor(upcomingStartsIn / 60)).padStart(2, "0");
   const upcomingSecs = String(upcomingStartsIn % 60).padStart(2, "0");
 
-
-
-//  result check after round end - in case auto-declare missed or delayed, admin can trigger manual check to declare result
   const handleCheckResult = useCallback(async () => {
-  if (!currentRoundId) return;
-  setCheckResultLoading(true);
-  try {
-    const res = await fetch(`${BASE}/auto-declare-result`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
-        Authorization: getToken(),
-      },
-      body: JSON.stringify({ round_id: currentRoundId }),
-    });
-    const json = await res.json();
-    if (json.already_declared) {
-      addToast("Result already declared for this round.", "info");
-    } else if (json.success) {
-      addToast(
-        `✅ Result declared! Winning price: $${Number(json.winning_number).toLocaleString("en-US", { minimumFractionDigits: 2 })} · Digit: ${json.winning_digit}`,
-        "success"
-      );
-      handleRoundBets(currentRoundId);
-      fetchWinners(currentRoundId);
-      handleMyBets();
-    } else {
-      addToast(json.message || "Failed to declare result.", "error");
+    if (!currentRoundId) return;
+    setCheckResultLoading(true);
+    try {
+      const res = await fetch(`${BASE}/auto-declare-result`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+          Authorization: getToken(),
+        },
+        body: JSON.stringify({ round_id: currentRoundId }),
+      });
+      const json = await res.json();
+      if (json.already_declared) {
+        addToast("Result already declared for this round.", "info");
+      } else if (json.success) {
+        addToast(
+          `✅ Result declared! Winning price: $${Number(json.winning_number).toLocaleString("en-US", { minimumFractionDigits: 2 })} · Digit: ${json.winning_digit}`,
+          "success"
+        );
+        handleRoundBets(currentRoundId);
+        fetchWinners(currentRoundId);
+        handleMyBets();
+      } else {
+        addToast(json.message || "Failed to declare result.", "error");
+      }
+    } catch (err) {
+      addToast("Network error. Please try again.", "error");
+    } finally {
+      setCheckResultLoading(false);
     }
-  } catch (err) {
-    addToast("Network error. Please try again.", "error");
-  } finally {
-    setCheckResultLoading(false);
-  }
-}, [currentRoundId, addToast, handleRoundBets, fetchWinners, handleMyBets]);
-
-
-
+  }, [currentRoundId, addToast, handleRoundBets, fetchWinners, handleMyBets]);
 
   return (
     <div className="outer">
@@ -671,33 +577,21 @@ export default function Home() {
                   <button className="copy-btn">⧉</button>
                 </div>
 
-                {/* ── UPCOMING STATE ── */}
                 {isUpcoming ? (
                   <>
-                    <div
-                      className="closes-label"
-                      style={{ color: "var(--gold)" }}
-                    >
+                    <div className="closes-label" style={{ color: "var(--gold)" }}>
                       NEXT ROUND STARTS IN
                     </div>
                     <div className="timer-row" style={{ opacity: 0.85 }}>
                       <div className="timer-block">
-                        <span
-                          className="timer-digit"
-                          style={{ color: "var(--gold)", fontSize: 32 }}
-                        >
+                        <span className="timer-digit" style={{ color: "var(--gold)", fontSize: 32 }}>
                           {upcomingMins}
                         </span>
                         <span className="timer-unit">MIN</span>
                       </div>
-                      <span className="timer-colon" style={{ fontSize: 26 }}>
-                        :
-                      </span>
+                      <span className="timer-colon" style={{ fontSize: 26 }}>:</span>
                       <div className="timer-block">
-                        <span
-                          className="timer-digit"
-                          style={{ color: "var(--gold)", fontSize: 32 }}
-                        >
+                        <span className="timer-digit" style={{ color: "var(--gold)", fontSize: 32 }}>
                           {upcomingSecs}
                         </span>
                         <span className="timer-unit">SEC</span>
@@ -742,16 +636,12 @@ export default function Home() {
                     <div className="closes-label">ROUND CLOSES IN</div>
                     <div className="timer-row" ref={timerRowRef}>
                       <div className="timer-block">
-                        <span className="timer-digit" ref={minsRef}>
-                          00
-                        </span>
+                        <span className="timer-digit" ref={minsRef}>00</span>
                         <span className="timer-unit">MIN</span>
                       </div>
                       <span className="timer-colon">:</span>
                       <div className="timer-block">
-                        <span className="timer-digit" ref={secsRef}>
-                          00
-                        </span>
+                        <span className="timer-digit" ref={secsRef}>00</span>
                         <span className="timer-unit">SEC</span>
                       </div>
                     </div>
@@ -792,29 +682,28 @@ export default function Home() {
                 <Link href="/how-it-works" className="how-btn">
                   ▶ How it works?
                 </Link>
-                <div className="hero-img-wrap"> 
-                  <div className="hero-ring-1" /> 
-                  <div className="hero-ring-2" /> 
-                  <div className="hero-ring-3" /> 
-                  <div className="hero-glow-blob" /> 
-                  <span className="pdot pdot-1" /> 
-                  <span className="pdot pdot-2" /> 
-                  <span className="pdot pdot-3" /> 
-                  <span className="pdot pdot-4" /> 
-                  <img src={BTC_IMAGE_URL} alt="CoinPool X" className="hero-img" draggable={false} /> 
-                  </div>
+                <div className="hero-img-wrap">
+                  <div className="hero-ring-1" />
+                  <div className="hero-ring-2" />
+                  <div className="hero-ring-3" />
+                  <div className="hero-glow-blob" />
+                  <span className="pdot pdot-1" />
+                  <span className="pdot pdot-2" />
+                  <span className="pdot pdot-3" />
+                  <span className="pdot pdot-4" />
+                  <img src={BTC_IMAGE_URL} alt="CoinPool X" className="hero-img" draggable={false} />
+                </div>
                 <div className="btc-price-badge">
                   <span className="btc-badge-val">
                     ${formatBtcPrice(liveBtcPrice)}
                   </span>
                   <span className="btc-badge-cur">USDT</span>
                 </div>
-               <SparkChart onPriceUpdate={handlePriceUpdate} />
+                <SparkChart onPriceUpdate={handlePriceUpdate} />
               </div>
             </div>
           </div>
 
-                    {/* ── CHECK RESULT BUTTON ── */}
           {/* ── CHECK RESULT BUTTON — only shows when round is closed ── */}
           {roundClosed && !isUpcoming && (
             <button
@@ -834,14 +723,13 @@ export default function Home() {
             <div className="stat-card" style={{ "--stat-color": "#FFD700" }}>
               <span className="stat-icon">💰</span>
               <span className="stat-val">
-                {/* ${parseFloat(roundBetsPool).toFixed(2)} */}
-                 ${parseFloat(dashboardData?.latest_round_pool_amount ?? roundBetsPool).toFixed(2)}
+                ${parseFloat(dashboardData?.latest_round_pool_amount ?? roundBetsPool).toFixed(2)}
               </span>
               <span className="stat-lbl">PRIZE POOL</span>
             </div>
             <div className="stat-card" style={{ "--stat-color": "#00D4FF" }}>
               <span className="stat-icon">👥</span>
-              <span className="stat-val"> {dashboardData?.total_active_users ?? "—"}</span>
+              <span className="stat-val">{dashboardData?.total_active_users ?? "—"}</span>
               <span className="stat-lbl">ACTIVE PLAYERS</span>
             </div>
             <div className="stat-card" style={{ "--stat-color": "#00FFB2" }}>
@@ -850,39 +738,6 @@ export default function Home() {
               <span className="stat-lbl">POOL SHARE</span>
             </div>
           </div>
-
-          {/* ── WINNING NUMBER FLASH BANNER ── */}
-          {showWinningNumber && winningNumber && (
-            <div className="winning-number-banner">
-              <div className="wnb-inner">
-                <div className="wnb-label">🎯 ROUND CLOSED — WINNING PRICE</div>
-                <div className="wnb-price">
-                  <span className="wnb-val">
-                    ${formatBtcPrice(winningNumber)}
-                  </span>
-                  <span className="wnb-cur">USDT</span>
-                </div>
-                <div className="wnb-sub">
-                  Last digit:{" "}
-                  <span className="wnb-digit">
-                    {Math.floor(winningNumber) % 10}
-                  </span>
-                  &nbsp;·&nbsp;
-                  {Math.floor(winningNumber) % 10 >= 5 ? (
-                    <span className="wnb-tag-high">HIGH</span>
-                  ) : (
-                    <span className="wnb-tag-low">LOW</span>
-                  )}
-                  &nbsp;·&nbsp;
-                  {Math.floor(winningNumber) % 2 === 0 ? (
-                    <span className="wnb-tag-even">EVEN</span>
-                  ) : (
-                    <span className="wnb-tag-odd">ODD</span>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
 
           {/* ── BET AMOUNT CARD ── */}
           <div className="section-label" style={{ marginTop: 6 }}>
@@ -936,12 +791,7 @@ export default function Home() {
           <div className="pred-card" style={{ "--pc": "#FFD700" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
-              <div
-                className="pred-num"
-                style={{
-                  background: "linear-gradient(135deg,#FFD700,#FF8C00)",
-                }}
-              >
+              <div className="pred-num" style={{ background: "linear-gradient(135deg,#FFD700,#FF8C00)" }}>
                 1
               </div>
               <div className="pred-info">
@@ -968,12 +818,7 @@ export default function Home() {
           <div className="pred-card" style={{ "--pc": "#4A90D9" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
-              <div
-                className="pred-num"
-                style={{
-                  background: "linear-gradient(135deg,#4A90D9,#0062FF)",
-                }}
-              >
+              <div className="pred-num" style={{ background: "linear-gradient(135deg,#4A90D9,#0062FF)" }}>
                 2
               </div>
               <div className="pred-info">
@@ -1004,12 +849,7 @@ export default function Home() {
           <div className="pred-card" style={{ "--pc": "#00D4FF" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
-              <div
-                className="pred-num"
-                style={{
-                  background: "linear-gradient(135deg,#00D4FF,#0062FF)",
-                }}
-              >
+              <div className="pred-num" style={{ background: "linear-gradient(135deg,#00D4FF,#0062FF)" }}>
                 3
               </div>
               <div className="pred-info">
@@ -1038,12 +878,7 @@ export default function Home() {
           <div className="pred-card" style={{ "--pc": "#00FFB2" }}>
             <div className="pred-card-glow" />
             <div className="pred-header">
-              <div
-                className="pred-num"
-                style={{
-                  background: "linear-gradient(135deg,#00FFB2,#00A060)",
-                }}
-              >
+              <div className="pred-num" style={{ background: "linear-gradient(135deg,#00FFB2,#00A060)" }}>
                 4
               </div>
               <div className="pred-info">
@@ -1069,26 +904,6 @@ export default function Home() {
               ))}
             </div>
           </div>
-
-          {/* Round closed banner */}
-          {roundClosed && !isUpcoming && (
-            <div
-              style={{
-                background: "rgba(255,77,109,0.1)",
-                border: "1px solid rgba(255,77,109,0.3)",
-                borderRadius: 60,
-                padding: "12px 16px",
-                textAlign: "center",
-                fontSize: 13,
-                color: "#FF4D6D",
-                fontWeight: 700,
-                letterSpacing: 0.5,
-                marginBottom: 10,
-              }}
-            >
-              🔒 ROUND CLOSED — New round loading in 5 seconds...
-            </div>
-          )}
 
           {/* Upcoming / waiting banner */}
           {isUpcoming && (
@@ -1142,8 +957,6 @@ export default function Home() {
             )}
           </button>
 
-
-
           {/* ── PRIZE DISTRIBUTION ── */}
           <div className="section-label" style={{ marginTop: 6 }}>
             <div className="section-line" />
@@ -1153,12 +966,7 @@ export default function Home() {
 
           <div className="prize-card">
             <div className="pred-header" style={{ marginBottom: 4 }}>
-              <div
-                className="pred-num"
-                style={{
-                  background: "linear-gradient(135deg,#FFD700,#FF8C00)",
-                }}
-              >
+              <div className="pred-num" style={{ background: "linear-gradient(135deg,#FFD700,#FF8C00)" }}>
                 💰
               </div>
               <div className="pred-info">
@@ -1180,13 +988,7 @@ export default function Home() {
                 marginBottom: 10,
               }}
             >
-              <span
-                style={{
-                  fontSize: 11,
-                  color: "var(--text-muted)",
-                  fontWeight: 600,
-                }}
-              >
+              <span style={{ fontSize: 11, color: "var(--text-muted)", fontWeight: 600 }}>
                 TOTAL POOL
               </span>
               <span
@@ -1204,58 +1006,25 @@ export default function Home() {
               <div className="prize-item">
                 <div className="prize-pct">80%</div>
                 <div className="prize-lbl">WINNERS</div>
-                <div
-                  style={{
-                    fontSize: 9,
-                    color: "var(--text-muted)",
-                    marginTop: 4,
-                    letterSpacing: 0.3,
-                  }}
-                >
+                <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 4, letterSpacing: 0.3 }}>
                   Shared by correct predictors
                 </div>
               </div>
               <div className="prize-item">
-                <div
-                  className="prize-pct"
-                  style={{
-                    color: "var(--cyan)",
-                    textShadow: "0 0 12px rgba(0,212,255,0.4)",
-                  }}
-                >
+                <div className="prize-pct" style={{ color: "var(--cyan)", textShadow: "0 0 12px rgba(0,212,255,0.4)" }}>
                   15%
                 </div>
                 <div className="prize-lbl">PLATFORM</div>
-                <div
-                  style={{
-                    fontSize: 9,
-                    color: "var(--text-muted)",
-                    marginTop: 4,
-                    letterSpacing: 0.3,
-                  }}
-                >
+                <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 4, letterSpacing: 0.3 }}>
                   Maintenance & ops
                 </div>
               </div>
               <div className="prize-item">
-                <div
-                  className="prize-pct"
-                  style={{
-                    color: "var(--green)",
-                    textShadow: "0 0 12px rgba(0,255,178,0.4)",
-                  }}
-                >
+                <div className="prize-pct" style={{ color: "var(--green)", textShadow: "0 0 12px rgba(0,255,178,0.4)" }}>
                   5%
                 </div>
                 <div className="prize-lbl">REFERRAL</div>
-                <div
-                  style={{
-                    fontSize: 9,
-                    color: "var(--text-muted)",
-                    marginTop: 4,
-                    letterSpacing: 0.3,
-                  }}
-                >
+                <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 4, letterSpacing: 0.3 }}>
                   Referrer bonus
                 </div>
               </div>
@@ -1273,13 +1042,7 @@ export default function Home() {
               }}
             >
               <span style={{ fontSize: 16 }}>💡</span>
-              <span
-                style={{
-                  fontSize: 11,
-                  color: "var(--text-muted)",
-                  lineHeight: 1.6,
-                }}
-              >
+              <span style={{ fontSize: 11, color: "var(--text-muted)", lineHeight: 1.6 }}>
                 The more predictions you get right, the higher your share of the
                 80% prize pool. All 4 correct = maximum reward!
               </span>
@@ -1302,35 +1065,15 @@ export default function Home() {
                 marginBottom: 10,
               }}
             >
-              <span
-                style={{
-                  fontFamily: "var(--font-d)",
-                  fontSize: 10,
-                  color: "var(--cyan)",
-                  letterSpacing: 1,
-                }}
-              >
+              <span style={{ fontFamily: "var(--font-d)", fontSize: 10, color: "var(--cyan)", letterSpacing: 1 }}>
                 YOUR HISTORY
               </span>
-              <span
-                style={{
-                  fontFamily: "var(--font-m)",
-                  fontSize: 11,
-                  color: "var(--gold)",
-                }}
-              >
+              <span style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--gold)" }}>
                 {myBetsTotal} TOTAL
               </span>
             </div>
             {myBets.length === 0 && (
-              <div
-                style={{
-                  textAlign: "center",
-                  padding: "20px 0",
-                  color: "var(--text-muted)",
-                  fontSize: 12,
-                }}
-              >
+              <div style={{ textAlign: "center", padding: "20px 0", color: "var(--text-muted)", fontSize: 12 }}>
                 No bets placed yet
               </div>
             )}
@@ -1340,33 +1083,11 @@ export default function Home() {
               const isPending = !isWin && !isLoss;
               return (
                 <div key={bet.id} className="lb-row">
-                  <div
-                    style={{
-                      display: "flex",
-                      flexDirection: "column",
-                      alignItems: "center",
-                      gap: 2,
-                      minWidth: 36,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontFamily: "var(--font-d)",
-                        fontSize: 8,
-                        color: "var(--text-muted)",
-                        letterSpacing: 0.5,
-                      }}
-                    >
+                  <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 2, minWidth: 36 }}>
+                    <span style={{ fontFamily: "var(--font-d)", fontSize: 8, color: "var(--text-muted)", letterSpacing: 0.5 }}>
                       RND
                     </span>
-                    <span
-                      style={{
-                        fontFamily: "var(--font-m)",
-                        fontSize: 12,
-                        color: "var(--cyan)",
-                        fontWeight: 700,
-                      }}
-                    >
+                    <span style={{ fontFamily: "var(--font-m)", fontSize: 12, color: "var(--cyan)", fontWeight: 700 }}>
                       #{bet.round_id}
                     </span>
                   </div>
@@ -1377,57 +1098,26 @@ export default function Home() {
                       {bet.question_3_ans === 0 ? "ODD" : "EVEN"} &middot;{" "}
                       {bet.question_4_ans === 0 ? "RISE" : "FALL"}
                     </div>
-                    <div
-                      style={{
-                        fontSize: 9,
-                        color: "var(--text-muted)",
-                        marginTop: 2,
-                      }}
-                    >
+                    <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 2 }}>
                       {new Date(bet.created_at).toLocaleString()}
                     </div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div
-                      style={{
-                        fontFamily: "var(--font-m)",
-                        fontSize: 12,
-                        color: "var(--gold)",
-                      }}
-                    >
+                    <div style={{ fontFamily: "var(--font-m)", fontSize: 12, color: "var(--gold)" }}>
                       ${parseFloat(bet.amount).toFixed(2)}
                     </div>
                     {isWin && (
-                      <div
-                        style={{
-                          fontFamily: "var(--font-m)",
-                          fontSize: 11,
-                          color: "var(--green)",
-                          fontWeight: 700,
-                        }}
-                      >
+                      <div style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--green)", fontWeight: 700 }}>
                         +${parseFloat(bet.win_amount).toFixed(2)}
                       </div>
                     )}
                     {isLoss && !isWin && (
-                      <div
-                        style={{
-                          fontFamily: "var(--font-m)",
-                          fontSize: 11,
-                          color: "var(--red)",
-                        }}
-                      >
+                      <div style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--red)" }}>
                         -${parseFloat(bet.loss_amount).toFixed(2)}
                       </div>
                     )}
                     {isPending && (
-                      <div
-                        style={{
-                          fontSize: 9,
-                          color: "var(--text-muted)",
-                          marginTop: 2,
-                        }}
-                      >
+                      <div style={{ fontSize: 9, color: "var(--text-muted)", marginTop: 2 }}>
                         PENDING
                       </div>
                     )}
@@ -1453,26 +1143,13 @@ export default function Home() {
                 marginBottom: 10,
               }}
             >
-              <span
-                style={{
-                  fontFamily: "var(--font-d)",
-                  fontSize: 10,
-                  color: "var(--cyan)",
-                  letterSpacing: 1,
-                }}
-              >
+              <span style={{ fontFamily: "var(--font-d)", fontSize: 10, color: "var(--cyan)", letterSpacing: 1 }}>
                 {currentRoundId
                   ? "ROUND " + String(currentRoundId).padStart(6, "0")
                   : "ROUND 000000"}
               </span>
               <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <span
-                  style={{
-                    fontFamily: "var(--font-m)",
-                    fontSize: 11,
-                    color: "var(--gold)",
-                  }}
-                >
+                <span style={{ fontFamily: "var(--font-m)", fontSize: 11, color: "var(--gold)" }}>
                   {roundBets.length} BETS
                 </span>
                 <span
@@ -1491,46 +1168,26 @@ export default function Home() {
               </div>
             </div>
             {betsLoading && (
-              <div
-                style={{
-                  textAlign: "center",
-                  padding: "20px 0",
-                  color: "var(--text-muted)",
-                  fontSize: 12,
-                }}
-              >
+              <div style={{ textAlign: "center", padding: "20px 0", color: "var(--text-muted)", fontSize: 12 }}>
                 Loading...
               </div>
             )}
             {!betsLoading && roundBets.length === 0 && (
-              <div
-                style={{
-                  textAlign: "center",
-                  padding: "20px 0",
-                  color: "var(--text-muted)",
-                  fontSize: 12,
-                }}
-              >
+              <div style={{ textAlign: "center", padding: "20px 0", color: "var(--text-muted)", fontSize: 12 }}>
                 No participants yet
               </div>
             )}
             {!betsLoading &&
               roundBets.map((bet, i) => (
                 <div key={bet.id} className="lb-row">
-                  <span
-                    className={`lb-rank ${i < 3 ? `rank-${i + 1}` : "rank-n"}`}
-                  >
+                  <span className={`lb-rank ${i < 3 ? `rank-${i + 1}` : "rank-n"}`}>
                     {i < 3 ? RANK_ICONS[i] : `#${i + 1}`}
                   </span>
                   <div className="lb-avatar">
-                    {bet.user?.name
-                      ? bet.user.name.charAt(0).toUpperCase()
-                      : "?"}
+                    {bet.user?.name ? bet.user.name.charAt(0).toUpperCase() : "?"}
                   </div>
                   <div className="lb-info">
-                    <div className="lb-name">
-                      {bet.user?.name || "Anonymous"}
-                    </div>
+                    <div className="lb-name">{bet.user?.name || "Anonymous"}</div>
                     <div className="lb-streak">
                       Digit: {bet.question_1_ans} &middot;{" "}
                       {bet.question_2_ans === 0 ? "HIGH" : "LOW"} &middot;{" "}
@@ -1539,13 +1196,7 @@ export default function Home() {
                     </div>
                   </div>
                   <div style={{ textAlign: "right" }}>
-                    <div
-                      style={{
-                        fontFamily: "var(--font-m)",
-                        fontSize: 12,
-                        color: "var(--gold)",
-                      }}
-                    >
+                    <div style={{ fontFamily: "var(--font-m)", fontSize: 12, color: "var(--gold)" }}>
                       ${parseFloat(bet.amount).toFixed(2)}
                     </div>
                   </div>
